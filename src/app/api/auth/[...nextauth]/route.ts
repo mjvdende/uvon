@@ -2,6 +2,7 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/db";
 import bcrypt from "bcrypt";
+import { checkRateLimit, getClientIp, LOGIN_RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -11,9 +12,16 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Vul a.u.b. zowel uw e-mailadres als wachtwoord in.");
+        }
+
+        // Brute-force protection (FEATURES.md rule 4.1.6): limit per client IP and per e-mail address.
+        const ipAllowed = await checkRateLimit(RATE_LIMITS.loginIp, getClientIp(req?.headers));
+        const emailAllowed = await checkRateLimit(RATE_LIMITS.loginEmail, credentials.email);
+        if (!ipAllowed || !emailAllowed) {
+          throw new Error(LOGIN_RATE_LIMITED_MESSAGE);
         }
 
         // Fetch user from DB

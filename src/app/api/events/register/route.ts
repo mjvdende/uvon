@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { checkRateLimit, getClientIp, RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
 import { escapeHtml } from "@/lib/escape-html";
@@ -16,6 +17,11 @@ import { isMockPaymentAllowed, isValidMollieKey, PAYMENT_UNAVAILABLE_MESSAGE } f
 
 export async function POST(request: Request) {
   try {
+    // Rate limit per client IP (FEATURES.md rule 4.1.6)
+    if (!(await checkRateLimit(RATE_LIMITS.register, getClientIp(request.headers)))) {
+      return NextResponse.json({ error: RATE_LIMITED_MESSAGE }, { status: 429 });
+    }
+
     const body = await request.json();
     const { eventId, isMember, name, email, phone, companyName } = body;
 

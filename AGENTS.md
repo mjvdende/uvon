@@ -140,6 +140,10 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
    - `category`: Enum `DocumentCategory` (`MINUTES`, `FINANCIAL`, `OTHER`).
    - `uploadedAt`: DateTime.
 
+5. **`RateLimit`**:
+   - `key`: String (Primary Key, `"{action}:{identifier}"`).
+   - `count`: Int, `windowStart`: DateTime. Fixed-window counters used by `src/lib/rate-limit.ts` for login, contact, applications and event registration (FEATURES.md rule 4.1.6).
+
 ### Special Account Conventions
 
 - **Pending Membership Applicants:**

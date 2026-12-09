@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { checkRateLimit, getClientIp, RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 import { escapeHtml } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
+    // Rate limit per client IP (FEATURES.md rule 4.1.6)
+    if (!(await checkRateLimit(RATE_LIMITS.contact, getClientIp(request.headers)))) {
+      return NextResponse.json({ error: RATE_LIMITED_MESSAGE }, { status: 429 });
+    }
+
     const body = await request.json();
     const { name, email, subject, message } = body;
 
