@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
 
-// Helper to verify admin session
+// Helper to verify admin session (also checks the current role in the database)
 async function verifyAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user || session.user.role !== "ADMIN") {
-    return false;
-  }
-  return true;
+  return (await requireAdmin()) !== null;
 }
 
 // GET: Fetch all documents

@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
+import { adminUserSelect, requireAdmin, toAdminUser } from "@/lib/admin-auth";
 
-// Helper to verify admin session
+// Helper to verify admin session (also checks the current role in the database)
 async function verifyAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user || session.user.role !== "ADMIN") {
-    return false;
-  }
-  return true;
+  return (await requireAdmin()) !== null;
 }
 
 // GET: Fetch all users
@@ -22,9 +17,10 @@ export async function GET() {
 
   try {
     const users = await prisma.user.findMany({
+      select: adminUserSelect,
       orderBy: { name: "asc" },
     });
-    return NextResponse.json(users);
+    return NextResponse.json(users.map(toAdminUser));
   } catch (error) {
     console.error("Admin GET members error:", error);
     return NextResponse.json({ error: "Interne serverfout." }, { status: 500 });
@@ -68,10 +64,11 @@ export async function POST(request: Request) {
         linkedin: linkedin || null,
         role: role || "MEMBER",
       },
+      select: adminUserSelect,
     });
 
     console.log(`[Admin Created Member] ${newUser.name} (${newUser.email})`);
-    return NextResponse.json({ success: true, user: newUser });
+    return NextResponse.json({ success: true, user: toAdminUser(newUser) });
   } catch (error) {
     console.error("Admin POST member error:", error);
     return NextResponse.json({ error: "Interne serverfout." }, { status: 500 });
@@ -113,10 +110,11 @@ export async function PUT(request: Request) {
     const updatedUser = await prisma.user.update({
       where: { id },
       data: updateData,
+      select: adminUserSelect,
     });
 
     console.log(`[Admin Updated Member] ${updatedUser.name} (${updatedUser.email})`);
-    return NextResponse.json({ success: true, user: updatedUser });
+    return NextResponse.json({ success: true, user: toAdminUser(updatedUser) });
   } catch (error) {
     console.error("Admin PUT member error:", error);
     return NextResponse.json({ error: "Interne serverfout." }, { status: 500 });
