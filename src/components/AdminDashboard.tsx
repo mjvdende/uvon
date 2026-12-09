@@ -774,6 +774,8 @@ export default function AdminDashboard({
                   <input
                     type="password"
                     required={!editingMember}
+                    minLength={12}
+                    placeholder="Minimaal 12 tekens"
                     value={memberForm.password}
                     onChange={(e) => setMemberForm({ ...memberForm, password: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-uvon-purple/20 text-sm"

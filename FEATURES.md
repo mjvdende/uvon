@@ -349,7 +349,8 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
 ### 4.3 Members & Directory
 
 1. **Directory Exclusion & Data Minimisation:** The public `/leden` directory excludes applicants (`"DEACTIVATED_PENDING_APPROVAL"`) and guest registrants (`"GUEST_USER_NO_PASSWORD"`). It only selects the fields it shows (`name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`); e-mail addresses are never sent to the page.
-2. **Password Length:** Any password set by an admin or changed by a user must be at least 6 characters long.
+2. **Password Length:** Any password set by an admin (create or approve/edit) or changed by a user must be at least 12 characters long (`MIN_PASSWORD_LENGTH`). The API rejects shorter passwords with HTTP 400 _"Het wachtwoord moet minimaal 12 tekens bevatten."_ Existing passwords keep working; the rule applies when a password is set. (Security issue #17.)
+3. **Admin Edit Keeps Member Links:** `PUT /api/admin/members` only changes `website`/`linkedin` when they are present in the request; the dashboard form does not send them, so editing a member no longer clears them.
 
 ### 4.4 Email & Communication
 

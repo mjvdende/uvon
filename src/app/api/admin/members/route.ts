@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/account-status";
 import { adminUserSelect, requireAdmin, toAdminUser } from "@/lib/admin-auth";
 
 // Helper to verify admin session (also checks the current role in the database)
@@ -39,6 +40,10 @@ export async function POST(request: Request) {
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: "Naam, e-mailadres en wachtwoord zijn verplichte velden." }, { status: 400 });
+    }
+
+    if (String(password).length < MIN_PASSWORD_LENGTH) {
+      return NextResponse.json({ error: PASSWORD_TOO_SHORT_MESSAGE }, { status: 400 });
     }
 
     // Check if email already exists
@@ -94,15 +99,17 @@ export async function PUT(request: Request) {
       email,
       companyName: companyName || null,
       businessSector: businessSector || null,
-      website: website || null,
-      linkedin: linkedin || null,
+      // The admin form does not send website/linkedin: only change them when they are provided,
+      // otherwise editing a member in the dashboard would wipe the member's own links.
+      website: website === undefined ? undefined : website || null,
+      linkedin: linkedin === undefined ? undefined : linkedin || null,
       role: role || "MEMBER",
     };
 
     // If new password is provided, hash and update it
     if (password && password.trim() !== "") {
-      if (password.length < 6) {
-        return NextResponse.json({ error: "Wachtwoord moet minimaal 6 tekens bevatten." }, { status: 400 });
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json({ error: PASSWORD_TOO_SHORT_MESSAGE }, { status: 400 });
       }
       updateData.passwordHash = await bcrypt.hash(password, 10);
     }
