@@ -249,7 +249,7 @@ sequenceDiagram
 1. Visitor submits `name`, `email`, `subject`, `message`.
 2. Handler validates required fields.
 3. If SMTP environment variables (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`) are present:
-   - Sends email to `CONTACT_EMAIL_TO` with `replyTo: email`.
+   - Sends email to `CONTACT_EMAIL_TO` with `replyTo: email`. All visitor input is HTML-escaped in the email body (rule 4.4.2).
 4. If SMTP environment variables are missing:
    - Logs `[MOCK EMAIL SENT]` to console without error.
 5. Returns `{ success: true, message: "Bericht succesvol verzonden." }`.
@@ -265,7 +265,7 @@ sequenceDiagram
 
 ### 2.7 Board Administration (`/admin` & `/api/admin/*`)
 
-All `/admin` pages and `/api/admin/*` endpoints strictly require a session where `(session.user as any).role === "ADMIN"`.
+All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`src/lib/admin-auth.ts`), see rule 4.1.3: the session must have `role === "ADMIN"` **and** the user's current database row must still be an active `ADMIN`.
 
 - **Events CRUD (`/api/admin/events`):**
   - `GET`: Lists all events ordered by date descending.
@@ -273,7 +273,7 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
   - `PUT`: Updates existing event.
   - `DELETE`: Deletes event by ID (cascades to registrations).
 - **Members CRUD (`/api/admin/members`):**
-  - `GET`: Lists all users ordered alphabetically.
+  - `GET`: Lists all users ordered alphabetically. The response never contains `passwordHash`; instead each user carries a derived `isPending` flag (`true` when the account awaits approval). The same applies to the user data that `/admin` passes to the browser.
   - `POST`: Manually creates a member with a password.
   - `PUT`: Updates member details, changes role, or approves pending applications by setting their initial password.
   - `DELETE`: Removes member (cascades registrations).
@@ -292,7 +292,7 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 | `/evenementen`                       | `src/app/evenementen/page.tsx`         | All (Public)      | All upcoming published events                                     | Public agenda showing upcoming dinners, workshops, and gatherings with cards.                                  |
 | `/evenementen/[id]`                  | `src/app/evenementen/[id]/page.tsx`    | All (Public)      | Single `Event` by UUID                                            | Detailed event program, location, time, capacity, and `EventRegistrationForm`.                                 |
 | `/evenementen/archief`               | `src/app/evenementen/archief/page.tsx` | All (Public)      | Past published events (`Event.date < today`)                      | Archive of historical UVON events.                                                                             |
-| `/leden`                             | `src/app/leden/page.tsx`               | All (Public)      | All active users (`passwordHash != DEACTIVATED_PENDING_APPROVAL`) | Filterable directory (`MembersList`) searchable by name, company, sector.                                      |
+| `/leden`                             | `src/app/leden/page.tsx`               | All (Public)      | Active members only (no applicants, no guests), without e-mail addresses (rule 4.3.1) | Filterable directory (`MembersList`) searchable by name, company, sector.                                      |
 | `/leden/lid-worden`                  | `src/app/leden/lid-worden/page.tsx`    | All (Public)      | None                                                              | Comprehensive application form submitting to `/api/members/apply`.                                             |
 | `/leden/login`                       | `src/app/leden/login/page.tsx`         | All (Public)      | NextAuth `signIn`                                                 | Email/password login form with Dutch error messaging.                                                          |
 | `/leden/profiel`                     | `src/app/leden/profiel/page.tsx`       | `MEMBER`, `ADMIN` | Current `User`, all `Document`s, user's `Registration`s           | Member portal with `ProfileEditForm`, internal document downloads, and registration history.                   |
@@ -309,9 +309,11 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 
 1. **Pending Approval Lockdown:** Users with `passwordHash === "DEACTIVATED_PENDING_APPROVAL"` are strictly forbidden from logging in. NextAuth returns: _"Uw lidmaatschapsaccount is nog in afwachting van goedkeuring door het bestuur."_
 2. **Guest Login Lockdown:** Users created as guests have `passwordHash === "GUEST_USER_NO_PASSWORD"` and cannot authenticate via NextAuth credentials.
-3. **Admin Route Protection:** Any request to `/admin` or `/api/admin/*` must have an active session with `role === "ADMIN"`. Unauthorized requests to `/admin` redirect to `/leden/login`; API requests return HTTP 401 with `{ error: "Niet geautoriseerd." }`.
+3. **Admin Route Protection:** Any request to `/admin` or `/api/admin/*` must have an active session with `role === "ADMIN"`. Because a JWT can be up to 30 days old, the role is also re-checked in the database on every request: a user who no longer exists, is no longer `ADMIN`, or has a pending/guest sentinel hash is refused at once. Unauthorized requests to `/admin` redirect to `/leden/login`; API requests return HTTP 401 with `{ error: "Niet geautoriseerd." }`.
 4. **Member Profile Protection:** Unauthenticated requests to `/leden/profiel` or `/api/members/update` return HTTP 401 / redirect to `/leden/login`.
 5. **Session Duration:** NextAuth JWT sessions are valid for 30 days (`maxAge: 30 * 24 * 60 * 60`).
+6. **Session Secret:** `NEXTAUTH_SECRET` must be set in production. There is no hard-coded fallback secret (the repository is public, so a default would let anyone forge sessions). In development NextAuth generates a temporary secret.
+7. **No Password Hashes to the Browser:** `passwordHash` is never sent to the client, in pages or API responses. Account status is exposed only as derived flags such as `isPending`.
 
 ### 4.2 Events & Registrations
 
@@ -333,12 +335,19 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 
 ### 4.3 Members & Directory
 
-1. **Directory Exclusion:** Applicants with `passwordHash === "DEACTIVATED_PENDING_APPROVAL"` are excluded from the public `/leden` directory query.
+1. **Directory Exclusion & Data Minimisation:** The public `/leden` directory excludes applicants (`"DEACTIVATED_PENDING_APPROVAL"`) and guest registrants (`"GUEST_USER_NO_PASSWORD"`). It only selects the fields it shows (`name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`); e-mail addresses are never sent to the page.
 2. **Password Length:** Any password set by an admin or changed by a user must be at least 6 characters long.
 
 ### 4.4 Email & Communication
 
 1. **Resilient Mail Delivery:** Nodemailer dispatches via configured SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`). If any configuration key is missing, functions log `[MOCK EMAIL SENT]` without failing the parent request or crashing.
+2. **Escaped Email Content:** User-supplied text (names, messages, event titles, locations) is HTML-escaped with `escapeHtml()` (`src/lib/escape-html.ts`) before it goes into an HTML email. Links from user input (website, LinkedIn) are only rendered when they are `http(s)` URLs (`safeHttpUrl()`). Applies to the contact, membership-application and payment-confirmation emails.
+
+### 4.5 Platform Security & Operations
+
+1. **Security Headers:** Every response carries `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security` (2 years) and a restrictive `Permissions-Policy`. The `X-Powered-By` header is disabled (`next.config.ts`).
+2. **Seed Safety:** `prisma/seed.ts` wipes all data, so it refuses to run against a non-local database or with `NODE_ENV === "production"` unless `ALLOW_SEED=true` is set. Seed accounts (including the admin) use `SEED_PASSWORD`; the built-in default password is for local development only.
+3. **Continuous Integration:** A GitHub Actions workflow (`.github/workflows/ci.yml`) runs `npm run lint` and `npm run typecheck` on every pull request and on pushes to `main`. Both must pass before merging.
 
 ---
 

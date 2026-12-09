@@ -27,7 +27,7 @@ This application is a modern full-stack web platform replacing a legacy WordPres
 
 | Layer / Concern | Technology | Version / Notes |
 | :--- | :--- | :--- |
-| **Framework** | [Next.js](https://nextjs.org) (App Router, Turbopack) | `16.2.9` |
+| **Framework** | [Next.js](https://nextjs.org) (App Router, Turbopack) | `16.5.1` |
 | **UI Library** | [React](https://react.dev) | `19.2.4` |
 | **Language** | [TypeScript](https://www.typescriptlang.org) | `^5` (strict mode enabled) |
 | **Styling** | [Tailwind CSS](https://tailwindcss.com) | `^4.0` (using `@tailwindcss/postcss` and CSS theme variables) |
@@ -78,12 +78,22 @@ uvon/
 │   │   ├── Navbar.tsx         # Responsive header with session indicator & navigation
 │   │   ├── ProfileEditForm.tsx# Self-service profile editor
 │   │   └── SessionProvider.tsx# Client-side NextAuth SessionProvider wrapper
-│   └── lib/
-│       └── db.ts              # Singleton PrismaClient initialization with PrismaPg adapter
+│   ├── lib/
+│   │   ├── account-status.ts  # Sentinel hashes (PENDING_APPROVAL_HASH, GUEST_HASH)
+│   │   ├── admin-auth.ts      # requireAdmin() (session + DB role check), admin user select without hashes
+│   │   ├── capacity.ts        # maxParticipants seat counting (FEATURES §4.2.8)
+│   │   ├── db.ts              # Singleton PrismaClient initialization with PrismaPg adapter
+│   │   ├── escape-html.ts     # escapeHtml() / safeHttpUrl() for HTML e-mails
+│   │   └── payments.ts        # Mollie key check, mock-allowed-only-outside-production
+│   └── types/
+│       └── next-auth.d.ts     # Session/JWT typing for id and role
+├── tests/                     # Unit tests (node:test via tsx): auth, capacity, payments, security, ...
+├── e2e/                       # Playwright end-to-end tests
+├── .github/workflows/ci.yml   # CI: lint + typecheck on PRs and pushes to main
 ├── .env                       # Local environment variables template
 ├── .env.production            # Production environment variables checklist
 ├── eslint.config.mjs          # ESLint 9 configuration with next/core-web-vitals
-├── next.config.ts             # Next.js configuration (remote image patterns for Unsplash)
+├── next.config.ts             # Next.js configuration (Unsplash image patterns, security headers)
 ├── package.json               # Dependencies and npm scripts
 ├── server.js                  # Custom server for Node/Plesk/Passenger deployments
 └── tsconfig.json              # TypeScript compiler configuration
@@ -169,15 +179,18 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
 - Handled in [src/app/api/auth/[...nextauth]/route.ts](file:///c:/Users/maart/projecten/uvon/src/app/api/auth/[...nextauth]/route.ts).
 - `authorize()` verifies email, rejects pending/deactivated accounts, and validates password with `bcrypt.compare`.
 - Session callbacks attach `id` and `role` to JWT token and session object.
-- Admin routes (`/admin`, `/api/admin/*`) enforce session verification:
+- Admin routes (`/admin`, `/api/admin/*`) use `requireAdmin()` from `@/lib/admin-auth`, which checks the session role **and** the user's current role in the database:
   ```ts
-  const session = await getServerSession(authOptions);
-  if (!session?.user || (session.user as any).role !== "ADMIN") { ... }
+  const session = await requireAdmin();
+  if (!session) { return NextResponse.json({ error: "Niet geautoriseerd." }, { status: 401 }); }
   ```
+- Never send `passwordHash` to the browser; use `adminUserSelect` + `toAdminUser()` (derived `isPending` flag).
+- `NEXTAUTH_SECRET` has no fallback; it must be set in production.
 
 ### D. Email Notifications (Nodemailer)
 - Centralized helper pattern using SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`).
 - **Resilient Fallback:** If SMTP environment variables are unset, functions log `[MOCK EMAIL SENT]` without failing or interrupting transactions.
+- **Escaping:** Wrap all user input in HTML e-mails with `escapeHtml()`, and links with `safeHttpUrl()` (`@/lib/escape-html`).
 
 ---
 
@@ -248,6 +261,9 @@ npm run build
 # Run linting
 npm run lint
 
+# Type check (also run in CI)
+npm run typecheck
+
 # Regenerate Prisma Client
 npx prisma generate
 
@@ -255,10 +271,14 @@ npx prisma generate
 npx prisma db push
 
 # Seed the database with initial users, events, and documents
+# (refuses non-local databases unless ALLOW_SEED=true)
 npx tsx prisma/seed.ts
 
-# Run test suite
+# Run unit test suite
 npm test
+
+# Run Playwright end-to-end tests
+npm run test:e2e
 ```
 
 ---
@@ -269,7 +289,7 @@ npm test
 | :--- | :--- | :--- |
 | `POSTGRES_PRISMA_URL` | Dev / Prod | Pooled PostgreSQL connection string for Prisma Pg adapter |
 | `POSTGRES_URL_NON_POOLING` | Dev / Prod | Direct connection string for Prisma CLI / migrations |
-| `NEXTAUTH_SECRET` | Dev / Prod | Secret key for encrypting NextAuth session JWTs |
+| `NEXTAUTH_SECRET` | Prod (required) | Secret key for encrypting NextAuth session JWTs. No fallback; dev uses a temporary secret |
 | `NEXTAUTH_URL` | Dev / Prod | Canonical app URL (e.g. `http://localhost:3000` or production domain) |
 | `MOLLIE_API_KEY` | Prod (required for paid events) | Mollie payment API key (`test_...` or `live_...`). Falls back to mock only outside production |
 | `SMTP_HOST` | Optional | SMTP host (e.g. `mail.mijn.host`). Falls back to mock log if absent |
@@ -277,6 +297,8 @@ npm test
 | `SMTP_USER` | Optional | SMTP username / email address |
 | `SMTP_PASSWORD` | Optional | SMTP authentication password |
 | `CONTACT_EMAIL_TO` | Optional | Target email for contact submissions (defaults to `info@uvonnoordbrabant.nl`) |
+| `ALLOW_SEED` | Optional | Set to `true` to let `prisma/seed.ts` wipe and seed a non-local database |
+| `SEED_PASSWORD` | Optional | Password for seed accounts (local default is for development only) |
 
 ---
 
