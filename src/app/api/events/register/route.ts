@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
+import { isMockPaymentAllowed, isValidMollieKey, PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payments";
 
 export async function POST(request: Request) {
   try {
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
       || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") 
       || "http://localhost:3000";
 
-    if (mollieApiKey && mollieApiKey.startsWith("test_")) {
+    if (isValidMollieKey(mollieApiKey)) {
       try {
         const mollieClient = createMollieClient({ apiKey: mollieApiKey });
 
@@ -135,15 +136,22 @@ export async function POST(request: Request) {
 
         return NextResponse.json({ success: true, paymentUrl: payment.getCheckoutUrl() });
       } catch (err) {
-        console.error("Mollie API Error, falling back to mock mode:", err);
+        // Never fall back to the mock checkout on a Mollie error: that would allow free "payments".
+        console.error("Mollie API error while creating payment:", err);
+        return failRegistration(registration.id);
       }
     }
 
-    // Fallback to local Mock payment checkout if Mollie API Key is missing or fails
-    console.warn("Mollie API key missing or failing. Running in MOCK payment mode.");
+    // No usable Mollie key. In production this is a configuration error: refuse instead of simulating.
+    if (!isMockPaymentAllowed()) {
+      console.error("MOLLIE_API_KEY missing or invalid in production; paid registration refused.");
+      return failRegistration(registration.id);
+    }
+
+    // Local development only: use the simulated mock checkout.
+    console.warn("Mollie API key missing. Running in MOCK payment mode (development only).");
     const mockPaymentUrl = `${appUrl}/api/events/register/mock-checkout?id=${registration.id}`;
-    
-    // Save a mock payment ID
+
     await prisma.registration.update({
       where: { id: registration.id },
       data: {
@@ -159,6 +167,15 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+// Marks a paid registration as FAILED when no payment could be started.
+async function failRegistration(registrationId: string) {
+  await prisma.registration.update({
+    where: { id: registrationId },
+    data: { status: "FAILED" },
+  });
+  return NextResponse.json({ error: PAYMENT_UNAVAILABLE_MESSAGE }, { status: 503 });
 }
 
 // Mail confirmation helper
