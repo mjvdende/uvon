@@ -81,3 +81,10 @@ model Document {
   category   DocumentCategory @default(MINUTES)
   uploadedAt DateTime         @default(now())
 }
+
+/// Fixed-window request counter used for rate limiting (login, contact, applications, registrations).
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+}

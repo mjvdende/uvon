@@ -136,6 +136,14 @@ Links a `User` to an `Event`.
 - `createdAt` / `updatedAt` (DateTime).
 - _Constraints:_ Compound unique index `@@unique([userId, eventId])`. A user cannot hold duplicate registrations for the same event.
 
+#### `RateLimit`
+
+Technical table for rate limiting (rule 4.1.6). Not linked to other models.
+
+- `key` (String, Primary Key): `"{action}:{identifier}"`, e.g. `login-email:naam@voorbeeld.nl` or `contact:203.0.113.5`.
+- `count` (Int): Requests in the current window.
+- `windowStart` (DateTime): Start of the current window.
+
 #### `Document`
 
 Association documents accessible to logged-in members.
@@ -317,6 +325,12 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
 3. **Admin Route Protection:** Any request to `/admin` or `/api/admin/*` must have an active session with `role === "ADMIN"`. Because a JWT can be up to 30 days old, the role is also re-checked in the database on every request: a user who no longer exists, is no longer `ADMIN`, or has a pending/guest sentinel hash is refused at once. Unauthorized requests to `/admin` redirect to `/leden/login`; API requests return HTTP 401 with `{ error: "Niet geautoriseerd." }`.
 4. **Member Profile Protection:** Unauthenticated requests to `/leden/profiel` or `/api/members/update` return HTTP 401 / redirect to `/leden/login`.
 5. **Session Duration:** NextAuth JWT sessions are valid for 30 days (`maxAge: 30 * 24 * 60 * 60`).
+6. **Rate Limiting (security issue #19):** Counters are stored in the `RateLimit` table (fixed window per key) so they work across serverless instances. Limits:
+   - Login: max 20 attempts per client IP and max 5 attempts per e-mail address per 15 minutes. Over the limit, login fails with _"Te veel inlogpogingen. Probeer het over 15 minuten opnieuw."_ (also for a correct password).
+   - `POST /api/contact`: 5 per IP per hour. `POST /api/members/apply`: 3 per IP per hour. `POST /api/events/register`: 10 per IP per hour. Over the limit the API responds HTTP 429 with _"Te veel pogingen. Probeer het later opnieuw."_
+   - Client IP = first entry of `x-forwarded-for` (set by Vercel), else `x-real-ip`.
+   - Fail-open: if the rate-limit query fails (e.g. migration not applied), the request is allowed and the error is logged.
+   - Stale counters (older than 1 day) are cleaned up opportunistically.
 6. **Session Secret:** `NEXTAUTH_SECRET` must be set in production. There is no hard-coded fallback secret (the repository is public, so a default would let anyone forge sessions). In development NextAuth generates a temporary secret.
 7. **No Password Hashes to the Browser:** `passwordHash` is never sent to the client, in pages or API responses. Account status is exposed only as derived flags such as `isPending`.
 

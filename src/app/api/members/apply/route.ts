@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { checkRateLimit, getClientIp, RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 import nodemailer from "nodemailer";
 import { escapeHtml, safeHttpUrl } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
+    // Rate limit per client IP (FEATURES.md rule 4.1.6)
+    if (!(await checkRateLimit(RATE_LIMITS.apply, getClientIp(request.headers)))) {
+      return NextResponse.json({ error: RATE_LIMITED_MESSAGE }, { status: 429 });
+    }
+
     const body = await request.json();
     const { name, email, phone, companyName, businessSector, website, linkedin, description } = body;
 
