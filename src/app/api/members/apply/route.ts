@@ -6,7 +6,7 @@ import { escapeHtml, safeHttpUrl } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
-    // Rate limit per client IP (FEATURES.md rule 4.1.6)
+    // Rate limit per client IP (FEATURES.md rule 4.1.8)
     if (!(await checkRateLimit(RATE_LIMITS.apply, getClientIp(request.headers)))) {
       return NextResponse.json({ error: RATE_LIMITED_MESSAGE }, { status: 429 });
     }

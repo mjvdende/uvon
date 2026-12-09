@@ -17,7 +17,7 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Vul a.u.b. zowel uw e-mailadres als wachtwoord in.");
         }
 
-        // Brute-force protection (FEATURES.md rule 4.1.6): limit per client IP and per e-mail address.
+        // Brute-force protection (FEATURES.md rule 4.1.8): limit per client IP and per e-mail address.
         const ipAllowed = await checkRateLimit(RATE_LIMITS.loginIp, getClientIp(req?.headers));
         const emailAllowed = await checkRateLimit(RATE_LIMITS.loginEmail, credentials.email);
         if (!ipAllowed || !emailAllowed) {

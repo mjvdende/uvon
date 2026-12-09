@@ -17,7 +17,7 @@ import { isMockPaymentAllowed, isValidMollieKey, PAYMENT_UNAVAILABLE_MESSAGE } f
 
 export async function POST(request: Request) {
   try {
-    // Rate limit per client IP (FEATURES.md rule 4.1.6)
+    // Rate limit per client IP (FEATURES.md rule 4.1.8)
     if (!(await checkRateLimit(RATE_LIMITS.register, getClientIp(request.headers)))) {
       return NextResponse.json({ error: RATE_LIMITED_MESSAGE }, { status: 429 });
     }
