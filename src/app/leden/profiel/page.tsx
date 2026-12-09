@@ -1,10 +1,12 @@
 import React from "react";
+import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
+import type { Document, Prisma } from "@prisma/client";
 import ProfileEditForm from "@/components/ProfileEditForm";
-import { FileText, Download, ShieldAlert, Award, Calendar, ExternalLink } from "lucide-react";
+import { FileText, Download, Calendar, ExternalLink } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +32,7 @@ export default async function ProfielPage() {
   }
 
   // Fetch secure documents for members
-  let documents: any[] = [];
+  let documents: Document[] = [];
   try {
     documents = await prisma.document.findMany({
       orderBy: { uploadedAt: "desc" },
@@ -40,7 +42,7 @@ export default async function ProfielPage() {
   }
 
   // Fetch registrations for the logged-in member to show their event attendance history
-  let registrations: any[] = [];
+  let registrations: Prisma.RegistrationGetPayload<{ include: { event: true } }>[] = [];
   try {
     registrations = await prisma.registration.findMany({
       where: { userId: dbUser.id },
@@ -198,5 +200,3 @@ export default async function ProfielPage() {
   );
 }
 
-// Simple dynamic import link logic helper
-import Link from "next/link";

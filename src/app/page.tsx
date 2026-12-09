@@ -3,6 +3,7 @@ import Image from "next/image";
 import prisma from "@/lib/db";
 import HeroSlider from "@/components/HeroSlider";
 import { sliderImages } from "@/content/slider";
+import type { Event } from "@prisma/client";
 import { Calendar, MapPin, Clock, ArrowRight, CheckCircle2, Users, Award, Zap } from "lucide-react";
 
 // Force dynamic rendering to always fetch latest events and database changes
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   // Fetch up to 3 upcoming events from the database
-  let upcomingEvents: any[] = [];
+  let upcomingEvents: Event[] = [];
   try {
     upcomingEvents = await prisma.event.findMany({
       where: {

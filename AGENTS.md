@@ -152,8 +152,8 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
      - Confirmation email is sent.
      - Responds with `{ success: true, message: "Aanmelding succesvol voltooid." }`.
    - **Paid Events (`price > 0`):**
-     - If `MOLLIE_API_KEY` is present and valid: Mollie payment is created with redirect URL to `/evenementen/[id]?payment=success` and webhook URL `/api/events/webhook`.
-     - **Mock Fallback (Zero Config):** If `MOLLIE_API_KEY` is missing or in test mode without internet, the app automatically falls back to the built-in simulated sandbox: `/api/events/register/mock-checkout?id=[regId]`.
+     - If `MOLLIE_API_KEY` is a `test_` or `live_` key: Mollie payment is created with redirect URL to `/evenementen/[id]?payment=success` and webhook URL `/api/events/webhook`.
+     - **Mock Fallback (development only):** If `MOLLIE_API_KEY` is missing and `NODE_ENV !== "production"`, the app falls back to the simulated sandbox `/api/events/register/mock-checkout?id=[regId]`. In production the mock checkout returns 404, and a missing key or Mollie error marks the registration `FAILED` and returns 503. A Mollie error never falls back to the mock.
 2. **Payment Webhook / Confirmation:**
    - Webhook (`POST /api/events/webhook`) receives Mollie ID -> checks status (`paid` -> `PAID`, `failed` -> `FAILED`) -> triggers Nodemailer confirmation on success.
    - Mock checkout GET displays a test payment UI; POST processes the outcome and redirects back with confirmation.
@@ -271,7 +271,7 @@ npm test
 | `POSTGRES_URL_NON_POOLING` | Dev / Prod | Direct connection string for Prisma CLI / migrations |
 | `NEXTAUTH_SECRET` | Dev / Prod | Secret key for encrypting NextAuth session JWTs |
 | `NEXTAUTH_URL` | Dev / Prod | Canonical app URL (e.g. `http://localhost:3000` or production domain) |
-| `MOLLIE_API_KEY` | Optional | Mollie payment API key (`test_...` or `live_...`). Falls back to mock if absent |
+| `MOLLIE_API_KEY` | Prod (required for paid events) | Mollie payment API key (`test_...` or `live_...`). Falls back to mock only outside production |
 | `SMTP_HOST` | Optional | SMTP host (e.g. `mail.mijn.host`). Falls back to mock log if absent |
 | `SMTP_PORT` | Optional | SMTP port (typically `465` or `587`) |
 | `SMTP_USER` | Optional | SMTP username / email address |
