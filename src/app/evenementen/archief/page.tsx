@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
+import type { Event } from "@prisma/client";
 import { Calendar, MapPin, Clock, ArrowLeft, Archive } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const metadata = {
 export default async function Archief() {
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   
-  let pastEvents: any[] = [];
+  let pastEvents: Event[] = [];
   try {
     pastEvents = await prisma.event.findMany({
       where: {

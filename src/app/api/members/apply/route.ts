@@ -53,9 +53,9 @@ export async function POST(request: Request) {
         secure: Number(SMTP_PORT) === 465,
         auth: {
           user: SMTP_USER,
-          password: SMTP_PASSWORD,
+          pass: SMTP_PASSWORD,
         },
-      } as any);
+      });
 
       const adminEmail = CONTACT_EMAIL_TO || "info@uvonnoordbrabant.nl";
 

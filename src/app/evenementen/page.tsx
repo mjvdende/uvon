@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
 import { hasCapacityLimit, occupiedSeatsFilter } from "@/lib/capacity";
-import type { Event as EventModel } from "@prisma/client";
+import type { Event } from "@prisma/client";
 import { Calendar, MapPin, Clock, ArrowRight, Archive } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const metadata = {
 export default async function Agenda() {
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   
-  let events: EventModel[] = [];
+  let events: Event[] = [];
   try {
     events = await prisma.event.findMany({
       where: {
@@ -33,7 +33,7 @@ export default async function Agenda() {
     console.error("Failed to fetch events for agenda page:", error);
   }
 
-  // Events that reached their capacity (rule 4.2.6)
+  // Events that reached their capacity (rule 4.2.8)
   const fullEventIds = new Set<string>();
   const limitedEvents = events.filter((e) => hasCapacityLimit(e.maxParticipants));
   if (limitedEvents.length > 0) {

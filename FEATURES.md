@@ -20,7 +20,7 @@ All persistent entities are stored in PostgreSQL and managed through Prisma.
 #### `RegistrationStatus`
 
 - `PENDING`: Registration initiated for a paid event; payment has not yet been confirmed by Mollie.
-- `PAID`: Completed registration (either free event or successful payment via Mollie/mock sandbox).
+- `PAID`: Completed registration (either free event, successful payment via Mollie, or — outside production only — the mock sandbox).
 - `FAILED`: Payment failed, was canceled by user, or expired in Mollie.
 
 #### `DocumentCategory`
@@ -118,7 +118,7 @@ Represents monthly networking meetings, summer outings, speaker sessions, and an
 - `endTime` (String): e.g., `"21:30"`.
 - `location` (String): Venue name and city.
 - `price` (Float, Default: `0.0`): Ticket price in EUR. `0.0` indicates free admission.
-- `maxParticipants` (Integer, Optional): Attendance capacity limit (null or 0 = unlimited). Enforced on registration, see rule 4.2.6.
+- `maxParticipants` (Integer, Optional): Attendance capacity limit (null or 0 = unlimited). Enforced on registration, see rule 4.2.8.
 - `imageUrl` (String, Optional): Media image URL.
 - `published` (Boolean, Default: `false`): Visibility toggle. Drafts are only visible to admins.
 - `createdAt` / `updatedAt` (DateTime).
@@ -192,13 +192,21 @@ sequenceDiagram
         API->>Mail: Send confirmation email
         API-->>User: 200 { success: true, message: "Aanmelding succesvol voltooid." }
     else Event Price > 0 (Paid Event)
-        alt MOLLIE_API_KEY is configured
+        alt MOLLIE_API_KEY starts with "test_" or "live_"
             API->>Mollie: Create Payment (amount, webhookUrl, redirectUrl, metadata.registrationId)
-            API->>DB: Update Registration with molliePaymentId
-            API-->>User: 200 { success: true, paymentUrl: checkoutUrl }
-        else MOLLIE_API_KEY missing or invalid
+            alt Mollie payment created
+                API->>DB: Update Registration with molliePaymentId
+                API-->>User: 200 { success: true, paymentUrl: checkoutUrl }
+            else Mollie error
+                API->>DB: Update Registration status = FAILED
+                API-->>User: 503 { error: "Online betalen is op dit moment niet mogelijk. ..." }
+            end
+        else No valid key AND NODE_ENV !== "production" (local development)
             API->>DB: Update Registration with molliePaymentId = "mock_tr_*"
             API-->>User: 200 { success: true, paymentUrl: "/api/events/register/mock-checkout?id=..." }
+        else No valid key AND NODE_ENV === "production"
+            API->>DB: Update Registration status = FAILED
+            API-->>User: 503 { error: "Online betalen is op dit moment niet mogelijk. ..." }
         end
     end
 ```
@@ -216,6 +224,8 @@ sequenceDiagram
 
 ### 2.3 Simulated Mock Checkout (`GET & POST /api/events/register/mock-checkout`)
 
+- **Development only:** When `NODE_ENV === "production"` (this includes Vercel production and preview deployments), both GET and POST respond `404 Not Found` and never touch the database. Preview/test environments that need to exercise payments use a Mollie `test_` key instead.
+- **Guard (non-production):** POST only accepts a registration that is `PENDING` and whose `molliePaymentId` starts with `mock_tr_`. Any other registration is rejected with `400`, so the sandbox can never flip a real Mollie registration to `PAID`.
 - **GET:** Renders an internal payment simulation page displaying event title, user name, email, price, and two action buttons: "Simuleer Betaling Gelukt (PAID)" and "Simuleer Betaling Mislukt (FAILED)".
 - **POST:** Receives `registrationId` and chosen status:
   - If `paid`: Updates registration to `PAID`, sends confirmation email, redirects to `/evenementen/[id]?payment=success`.
@@ -309,8 +319,10 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 2. **Single Registration Constraint:** A user may only have one active registration per event. Duplicate registrations for already `PAID` attendees are rejected with HTTP 400.
 3. **Pending Registration Replacement:** If a user initiates a registration when an existing registration is in `PENDING` or `FAILED` state, the old registration is replaced.
 4. **Free Event Bypass:** Events with `price === 0.0` bypass Mollie completely, mark the registration as `PAID` immediately, and send a confirmation email.
-5. **Mollie Fallback:** When `MOLLIE_API_KEY` is not set or does not start with `"test_"`/`"live_"`, the system falls back to the internal simulated sandbox at `/api/events/register/mock-checkout`.
-6. **Capacity Limit (`maxParticipants`):** When an event has `maxParticipants > 0`, `POST /api/events/register` rejects new registrations, for members and guests alike, once the event is full:
+5. **Mollie Key Recognition:** Both `test_` and `live_` keys create a real Mollie payment.
+6. **No Payment Without Mollie in Production:** In production (`NODE_ENV === "production"`), a paid event can only become `PAID` through the Mollie webhook. If `MOLLIE_API_KEY` is missing/invalid, or the Mollie API call fails, the registration is set to `FAILED`, the error is logged, and the API responds `503` with _"Online betalen is op dit moment niet mogelijk. Probeer het later opnieuw of neem contact op met het bestuur."_ There is no silent fallback to the mock sandbox.
+7. **Development Mock Fallback:** Outside production, a missing/invalid `MOLLIE_API_KEY` falls back to the simulated sandbox at `/api/events/register/mock-checkout` (zero-config local development). A Mollie API error with a valid key does **not** fall back; it returns the same `503` so errors are visible during testing too.
+8. **Capacity Limit (`maxParticipants`):** When an event has `maxParticipants > 0`, `POST /api/events/register` rejects new registrations, for members and guests alike, once the event is full:
    - **Occupied seats** = registrations for the event with status `PAID`, plus registrations with status `PENDING` created less than 30 minutes ago (a seat is held while a payment is in progress). `FAILED` registrations and `PENDING` registrations older than 30 minutes do not count.
    - The registering user's own existing `PENDING`/`FAILED` registration is excluded from the count, because it is replaced (rule 4.2.3).
    - If occupied seats `>= maxParticipants`, the API responds HTTP 409 with _"Deze bijeenkomst is helaas volgeboekt."_ and creates no registration and no guest account.

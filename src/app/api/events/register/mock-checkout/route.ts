@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import nodemailer from "nodemailer";
+import { isMockPaymentAllowed } from "@/lib/payments";
+
+// The mock checkout only exists outside production (FEATURES.md §2.3).
+function notFound() {
+  return new Response("Not Found", { status: 404 });
+}
 
 // GET handler returns a premium simulated checkout page
 export async function GET(request: Request) {
+  if (!isMockPaymentAllowed()) return notFound();
   try {
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
@@ -102,6 +109,7 @@ export async function GET(request: Request) {
 
 // POST handler processes mock payment, updates DB, sends mail and redirects
 export async function POST(request: Request) {
+  if (!isMockPaymentAllowed()) return notFound();
   try {
     const formData = await request.formData();
     const registrationId = formData.get("registrationId") as string;
@@ -121,6 +129,11 @@ export async function POST(request: Request) {
 
     if (!registration) {
       return new Response("Registration not found", { status: 404 });
+    }
+
+    // Only simulated, still-pending registrations may be settled here; never real Mollie ones.
+    if (registration.status !== "PENDING" || !registration.molliePaymentId?.startsWith("mock_tr_")) {
+      return new Response("Registration is not a pending mock payment", { status: 400 });
     }
 
     const appUrl = process.env.NEXTAUTH_URL 
@@ -173,9 +186,9 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         secure: Number(SMTP_PORT) === 465,
         auth: {
           user: SMTP_USER,
-          password: SMTP_PASSWORD,
+          pass: SMTP_PASSWORD,
         },
-      } as any);
+      });
 
       const formattedDate = date.toLocaleDateString("nl-NL", {
         weekday: "long",

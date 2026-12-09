@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 /**
- * Event capacity rules (FEATURES.md rule 4.2.6).
+ * Event capacity rules (FEATURES.md rule 4.2.8).
  *
  * A seat is occupied by a PAID registration, or by a PENDING registration
  * created less than SEAT_HOLD_MINUTES ago (payment in progress).

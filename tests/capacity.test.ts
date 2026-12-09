@@ -10,7 +10,7 @@ import {
   SEAT_HOLD_MINUTES,
 } from "../src/lib/capacity";
 
-describe("Event capacity rules (FEATURES.md 4.2.6)", () => {
+describe("Event capacity rules (FEATURES.md 4.2.8)", () => {
   test("null and 0 mean unlimited capacity", () => {
     assert.equal(hasCapacityLimit(null), false);
     assert.equal(hasCapacityLimit(undefined), false);
