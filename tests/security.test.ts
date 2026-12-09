@@ -42,3 +42,10 @@ test("toAdminUser never exposes the password hash", async () => {
   assert.equal("passwordHash" in pending, false);
   assert.equal(pending.isPending, true);
 });
+
+test("isActiveMemberHash excludes applicants and guests (rule 4.2.9)", async () => {
+  const { isActiveMemberHash, GUEST_HASH } = await import("../src/lib/account-status");
+  assert.equal(isActiveMemberHash("$2b$10$abcdefghijklmnopqrstuv"), true);
+  assert.equal(isActiveMemberHash(PENDING_APPROVAL_HASH), false);
+  assert.equal(isActiveMemberHash(GUEST_HASH), false);
+});

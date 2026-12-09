@@ -10,6 +10,12 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useSession();
+  // Only allow redirects to paths on this site (no open redirect via callbackUrl)
+  const callbackParam = searchParams.get("callbackUrl");
+  const redirectTo =
+    callbackParam && callbackParam.startsWith("/") && !callbackParam.startsWith("//") && !callbackParam.startsWith("/\\")
+      ? callbackParam
+      : "/leden/profiel";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,12 +28,12 @@ function LoginForm() {
   });
   const [loading, setLoading] = useState(false);
 
-  // If already logged in, redirect to profile page
+  // If already logged in, redirect to the requested page (or the profile page)
   useEffect(() => {
     if (status === "authenticated") {
-      router.push("/leden/profiel");
+      router.push(redirectTo);
     }
-  }, [status, router]);
+  }, [status, router, redirectTo]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +51,7 @@ function LoginForm() {
         setError(res.error);
         setLoading(false);
       } else {
-        router.push("/leden/profiel");
+        router.push(redirectTo);
         router.refresh();
       }
     } catch (err) {

@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
+import { escapeHtml } from "@/lib/escape-html";
+import { getServerSession } from "next-auth";
+import type { User } from "@prisma/client";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import {
+  isActiveMemberHash,
+  MEMBER_EMAIL_USE_LOGIN_MESSAGE,
+  MEMBER_LOGIN_REQUIRED_MESSAGE,
+} from "@/lib/account-status";
 import { countOccupiedSeats, EVENT_FULL_MESSAGE, hasCapacityLimit } from "@/lib/capacity";
 import { isMockPaymentAllowed, isValidMollieKey, PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payments";
 
@@ -29,13 +38,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Deze bijeenkomst heeft al plaatsgevonden." }, { status: 400 });
     }
 
-    // Look up an existing account for this email (member or earlier guest)
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (isMember && !existingUser) {
-      return NextResponse.json({ error: "Lidmaatschapsaccount met dit e-mailadres niet gevonden." }, { status: 404 });
+    // Resolve the account (rule 4.2.9). Members must be logged in: the session decides who
+    // is registered, never an e-mail address from the request body.
+    let existingUser: User | null;
+    if (isMember) {
+      const session = await getServerSession(authOptions);
+      existingUser = session?.user?.id
+        ? await prisma.user.findUnique({ where: { id: session.user.id } })
+        : null;
+      if (!existingUser || !isActiveMemberHash(existingUser.passwordHash)) {
+        return NextResponse.json({ error: MEMBER_LOGIN_REQUIRED_MESSAGE }, { status: 401 });
+      }
+    } else {
+      // Guest: reuse an earlier guest record or pending applicant, but never an active member
+      existingUser = await prisma.user.findUnique({
+        where: { email },
+      });
+      if (existingUser && isActiveMemberHash(existingUser.passwordHash)) {
+        return NextResponse.json({ error: MEMBER_EMAIL_USE_LOGIN_MESSAGE }, { status: 409 });
+      }
     }
 
     // Capacity pre-check (rule 4.2.8) before creating any guest account.
@@ -228,13 +249,13 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         text: `Beste ${name},\n\nJe bent succesvol aangemeld voor de bijeenkomst "${eventTitle}".\n\nDetails:\nDatum: ${formattedDate}\nLocatie: ${location}\n\nWe kijken uit naar je komst!\n\nMet vriendelijke groet,\nBestuur UVON Noord-Brabant`,
         html: `
           <h3>Aanmeldingsbevestiging bijeenkomst</h3>
-          <p>Beste <strong>${name}</strong>,</p>
+          <p>Beste <strong>${escapeHtml(name)}</strong>,</p>
           <p>Je bent succesvol aangemeld voor de bijeenkomst:</p>
           <blockquote style="font-size: 16px; font-weight: bold; color: #270d36; padding: 10px; border-left: 4px solid #ead5ff; background: #f9f6fc; margin: 15px 0;">
-            ${eventTitle}
+            ${escapeHtml(eventTitle)}
           </blockquote>
-          <p><strong>Datum:</strong> ${formattedDate}</p>
-          <p><strong>Locatie:</strong> ${location}</p>
+          <p><strong>Datum:</strong> ${escapeHtml(formattedDate)}</p>
+          <p><strong>Locatie:</strong> ${escapeHtml(location)}</p>
           <br/>
           <p>We kijken uit naar je komst!</p>
           <br/>

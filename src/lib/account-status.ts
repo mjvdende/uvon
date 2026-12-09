@@ -3,3 +3,12 @@ export const PENDING_APPROVAL_HASH = "DEACTIVATED_PENDING_APPROVAL";
 
 /** passwordHash marker for guest event registrants (no login, not members). */
 export const GUEST_HASH = "GUEST_USER_NO_PASSWORD";
+
+/** True for a real, approved account (not a pending applicant and not a guest record). */
+export function isActiveMemberHash(passwordHash: string): boolean {
+  return passwordHash !== PENDING_APPROVAL_HASH && passwordHash !== GUEST_HASH;
+}
+
+export const MEMBER_LOGIN_REQUIRED_MESSAGE = "Log in om je als lid aan te melden.";
+export const MEMBER_EMAIL_USE_LOGIN_MESSAGE =
+  "Dit e-mailadres hoort bij een lidmaatschap. Log in om je als lid aan te melden.";

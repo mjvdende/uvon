@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import nodemailer from "nodemailer";
+import { escapeHtml } from "@/lib/escape-html";
 import { isMockPaymentAllowed } from "@/lib/payments";
 
 // The mock checkout only exists outside production (FEATURES.md §2.3).
@@ -62,14 +63,14 @@ export async function GET(request: Request) {
           </div>
 
           <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 mb-6 text-sm text-slate-600 space-y-2">
-            <p><strong>Bijeenkomst:</strong> <span className="text-slate-800">${registration.event.title}</span></p>
-            <p><strong>Naam:</strong> <span className="text-slate-800">${registration.user.name}</span></p>
-            <p><strong>E-mail:</strong> <span className="text-slate-800">${registration.user.email}</span></p>
+            <p><strong>Bijeenkomst:</strong> <span className="text-slate-800">${escapeHtml(registration.event.title)}</span></p>
+            <p><strong>Naam:</strong> <span className="text-slate-800">${escapeHtml(registration.user.name)}</span></p>
+            <p><strong>E-mail:</strong> <span className="text-slate-800">${escapeHtml(registration.user.email)}</span></p>
             <p><strong>Te betalen bedrag:</strong> <span className="text-purple-800 font-bold text-base">€ ${registration.event.price.toFixed(2)}</span></p>
           </div>
 
           <form action="/api/events/register/mock-checkout" method="POST" className="space-y-3">
-            <input type="hidden" name="registrationId" value="${registration.id}" />
+            <input type="hidden" name="registrationId" value="${escapeHtml(registration.id)}" />
             
             <button
               type="submit"
@@ -204,13 +205,13 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         text: `Beste ${name},\n\nJe bent succesvol aangemeld voor de bijeenkomst "${eventTitle}".\n\nDetails:\nDatum: ${formattedDate}\nLocatie: ${location}\n\nWe kijken uit naar je komst!\n\nMet vriendelijke groet,\nBestuur UVON Noord-Brabant`,
         html: `
           <h3>Aanmeldingsbevestiging bijeenkomst</h3>
-          <p>Beste <strong>${name}</strong>,</p>
+          <p>Beste <strong>${escapeHtml(name)}</strong>,</p>
           <p>Je bent succesvol aangemeld voor de bijeenkomst:</p>
           <blockquote style="font-size: 16px; font-weight: bold; color: #270d36; padding: 10px; border-left: 4px solid #ead5ff; background: #f9f6fc; margin: 15px 0;">
-            ${eventTitle}
+            ${escapeHtml(eventTitle)}
           </blockquote>
-          <p><strong>Datum:</strong> ${formattedDate}</p>
-          <p><strong>Locatie:</strong> ${location}</p>
+          <p><strong>Datum:</strong> ${escapeHtml(formattedDate)}</p>
+          <p><strong>Locatie:</strong> ${escapeHtml(location)}</p>
           <br/>
           <p>We kijken uit naar je komst!</p>
           <br/>
