@@ -120,7 +120,7 @@ async function main() {
     },
   });
 
-  const event3 = await prisma.event.create({
+  await prisma.event.create({
     data: {
       title: "UVON event oktober '26",
       description: "Netwerkbijeenkomst en lezing over de Brabantse economie en de kansen voor vrouwelijke ondernemers. Spreker wordt binnenkort bekend gemaakt.",
@@ -134,7 +134,7 @@ async function main() {
     },
   });
 
-  const event4 = await prisma.event.create({
+  await prisma.event.create({
     data: {
       title: "UVON kerstdiner '26",
       description: "Het jaarlijkse kerstdiner exclusief voor UVON-leden en genodigden. We kijken terug op een mooi verenigingsjaar onder het genot van goed eten, live muziek en feestelijke gezelligheid.",

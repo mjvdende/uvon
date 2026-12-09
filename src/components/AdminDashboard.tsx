@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Users, Calendar, CreditCard, FileText, Plus, Edit2, Trash2, X, AlertCircle } from "lucide-react";
+import { Users, Calendar, CreditCard, FileText, Plus, Edit2, Trash2, X, AlertCircle, CheckCircle2 } from "lucide-react";
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
@@ -13,7 +13,7 @@ interface User {
   passwordHash: string;
 }
 
-interface Event {
+export interface Event {
   id: string;
   title: string;
   description: string;
@@ -27,7 +27,7 @@ interface Event {
   published: boolean;
 }
 
-interface Registration {
+export interface Registration {
   id: string;
   userId: string;
   eventId: string;
@@ -40,7 +40,7 @@ interface Registration {
   };
 }
 
-interface Document {
+export interface Document {
   id: string;
   title: string;
   fileUrl: string;
@@ -48,7 +48,7 @@ interface Document {
   uploadedAt: string;
 }
 
-interface AdminDashboardProps {
+export interface AdminDashboardProps {
   initialUsers: User[];
   initialEvents: Event[];
   initialRegistrations: Registration[];
@@ -1111,5 +1111,3 @@ export default function AdminDashboard({
   );
 }
 
-import { CheckCircle2 } from "lucide-react";
-import Link from "next/link";

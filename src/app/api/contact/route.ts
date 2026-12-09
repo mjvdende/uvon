@@ -24,9 +24,9 @@ export async function POST(request: Request) {
         secure: Number(SMTP_PORT) === 465, // true for 465, false for other ports
         auth: {
           user: SMTP_USER,
-          password: SMTP_PASSWORD,
+          pass: SMTP_PASSWORD,
         },
-      } as any);
+      });
 
       const mailOptions = {
         from: `"${name} via UVON Website" <${SMTP_USER}>`,

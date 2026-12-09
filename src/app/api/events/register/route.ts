@@ -173,9 +173,9 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         secure: Number(SMTP_PORT) === 465,
         auth: {
           user: SMTP_USER,
-          password: SMTP_PASSWORD,
+          pass: SMTP_PASSWORD,
         },
-      } as any);
+      });
 
       const formattedDate = date.toLocaleDateString("nl-NL", {
         weekday: "long",

@@ -6,7 +6,7 @@ import prisma from "@/lib/db";
 // Helper to verify admin session
 async function verifyAdmin() {
   const session = await getServerSession(authOptions);
-  if (!session || !session.user || (session.user as any).role !== "ADMIN") {
+  if (!session || !session.user || session.user.role !== "ADMIN") {
     return false;
   }
   return true;

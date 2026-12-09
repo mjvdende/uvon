@@ -1,6 +1,6 @@
 import React from "react";
 import prisma from "@/lib/db";
-import MembersList from "@/components/MembersList";
+import MembersList, { type Member } from "@/components/MembersList";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 export default async function LedenOverzicht() {
-  let members: any[] = [];
+  let members: Member[] = [];
   try {
     // Fetch users whose role is MEMBER or ADMIN, and exclude users pending approval
     members = await prisma.user.findMany({
