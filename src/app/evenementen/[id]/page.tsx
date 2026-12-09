@@ -4,6 +4,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import EventRegistrationForm from "@/components/EventRegistrationForm";
+import { countOccupiedSeats, remainingSeats } from "@/lib/capacity";
 import { Calendar, Clock, MapPin, ArrowLeft, Users, CreditCard } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,14 @@ export default async function EventDetail({ params, searchParams }: PageProps) {
 
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   const isPastEvent = event.date < today;
+
+  let seatsLeft: number | null = null;
+  try {
+    seatsLeft = remainingSeats(event.maxParticipants, await countOccupiedSeats(prisma, event.id));
+  } catch (error) {
+    console.error("Failed to count occupied seats:", error);
+  }
+  const isFull = seatsLeft === 0;
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString("nl-NL", {
@@ -160,8 +169,18 @@ export default async function EventDetail({ params, searchParams }: PageProps) {
               </div>
             ) : (
               <div className="space-y-6">
-                {/* Event Registration Form */}
-                <EventRegistrationForm event={{ id: event.id, title: event.title, price: event.price, date: event.date }} />
+                {isFull ? (
+                  <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm text-center">
+                    <Users className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+                    <h3 className="font-display text-lg font-bold text-gray-700">Volgeboekt</h3>
+                    <p className="text-gray-500 mt-2 text-sm">
+                      Deze bijeenkomst is helaas volgeboekt. Inschrijven is niet meer mogelijk.
+                    </p>
+                  </div>
+                ) : (
+                  /* Event Registration Form */
+                  <EventRegistrationForm event={{ id: event.id, title: event.title, price: event.price, date: event.date }} />
+                )}
 
                 {/* Practical Information */}
                 <div className="bg-uvon-light/40 p-6 rounded-3xl border border-uvon-purple/5 space-y-4 text-xs sm:text-sm text-gray-600">
@@ -169,9 +188,11 @@ export default async function EventDetail({ params, searchParams }: PageProps) {
                   <div className="flex items-center">
                     <Users className="h-4 w-4 mr-2.5 text-uvon-accent shrink-0" />
                     <span>
-                      {event.maxParticipants
-                        ? `Maximale capaciteit: ${event.maxParticipants} personen`
-                        : "Geen maximum aantal deelnemers"}
+                      {seatsLeft !== null
+                        ? `Nog ${seatsLeft} van ${event.maxParticipants} plaatsen beschikbaar`
+                        : event.maxParticipants
+                          ? `Maximale capaciteit: ${event.maxParticipants} personen`
+                          : "Geen maximum aantal deelnemers"}
                     </span>
                   </div>
                   <div className="flex items-center">

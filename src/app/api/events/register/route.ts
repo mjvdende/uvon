@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
+import { countOccupiedSeats, EVENT_FULL_MESSAGE, hasCapacityLimit } from "@/lib/capacity";
 import { isMockPaymentAllowed, isValidMollieKey, PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payments";
 
 export async function POST(request: Request) {
@@ -28,73 +29,92 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Deze bijeenkomst heeft al plaatsgevonden." }, { status: 400 });
     }
 
-    let targetUserId = "";
+    // Look up an existing account for this email (member or earlier guest)
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
 
-    if (isMember) {
-      // Find the member by email
-      const user = await prisma.user.findUnique({
-        where: { email },
-      });
+    if (isMember && !existingUser) {
+      return NextResponse.json({ error: "Lidmaatschapsaccount met dit e-mailadres niet gevonden." }, { status: 404 });
+    }
 
-      if (!user) {
-        return NextResponse.json({ error: "Lidmaatschapsaccount met dit e-mailadres niet gevonden." }, { status: 404 });
+    // Capacity pre-check (rule 4.2.8) before creating any guest account.
+    // The authoritative check runs again inside the transaction below.
+    if (hasCapacityLimit(event.maxParticipants)) {
+      const occupied = await countOccupiedSeats(prisma, event.id, existingUser?.id);
+      if (occupied >= event.maxParticipants) {
+        return NextResponse.json({ error: EVENT_FULL_MESSAGE }, { status: 409 });
       }
-      targetUserId = user.id;
-    } else {
-      // It is a guest registration.
-      // Search if a user with this email already exists, otherwise create a guest record
-      let user = await prisma.user.findUnique({
-        where: { email },
+    }
+
+    let targetUserId = existingUser?.id ?? "";
+
+    if (!existingUser) {
+      // Guest registration without an account: create an inactive guest record
+      const guest = await prisma.user.create({
+        data: {
+          email,
+          passwordHash: "GUEST_USER_NO_PASSWORD",
+          name,
+          companyName: companyName || null,
+          businessSector: "Gast",
+          description: `Gastregistratie voor telefoonnummer: ${phone}`,
+          role: "MEMBER",
+        },
+      });
+      targetUserId = guest.id;
+    }
+
+    // Check, replace and create the registration in one transaction that locks
+    // the event row, so concurrent sign-ups cannot both take the last seat.
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${event.id} FOR UPDATE`;
+
+      const existingRegistration = await tx.registration.findUnique({
+        where: {
+          userId_eventId: {
+            userId: targetUserId,
+            eventId,
+          },
+        },
       });
 
-      if (!user) {
-        // Create an inactive guest account in the DB
-        user = await prisma.user.create({
-          data: {
-            email,
-            passwordHash: "GUEST_USER_NO_PASSWORD",
-            name,
-            companyName: companyName || null,
-            businessSector: "Gast",
-            description: `Gastregistratie voor telefoonnummer: ${phone}`,
-            role: "MEMBER",
-          },
+      if (existingRegistration?.status === "PAID") {
+        return { error: "Je bent al aangemeld en de betaling is reeds voltooid.", status: 400 } as const;
+      }
+
+      if (hasCapacityLimit(event.maxParticipants)) {
+        const occupied = await countOccupiedSeats(tx, event.id, targetUserId);
+        if (occupied >= event.maxParticipants) {
+          return { error: EVENT_FULL_MESSAGE, status: 409 } as const;
+        }
+      }
+
+      // A pending or failed registration of this user is replaced
+      if (existingRegistration) {
+        await tx.registration.delete({
+          where: { id: existingRegistration.id },
         });
       }
-      targetUserId = user.id;
-    }
 
-    // Check if registration already exists for this event and user
-    const existingRegistration = await prisma.registration.findUnique({
-      where: {
-        userId_eventId: {
+      const created = await tx.registration.create({
+        data: {
           userId: targetUserId,
           eventId,
+          status: event.price === 0 ? "PAID" : "PENDING",
         },
-      },
+        include: {
+          user: true,
+        },
+      });
+      return { registration: created } as const;
     });
 
-    if (existingRegistration) {
-      if (existingRegistration.status === "PAID") {
-        return NextResponse.json({ error: "Je bent al aangemeld en de betaling is reeds voltooid." }, { status: 400 });
-      }
-      // If pending or failed, we can re-create or reuse it. For simplicity, we delete the pending one and recreate it
-      await prisma.registration.delete({
-        where: { id: existingRegistration.id },
-      });
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    // Create the registration record in status PENDING
-    const registration = await prisma.registration.create({
-      data: {
-        userId: targetUserId,
-        eventId,
-        status: event.price === 0 ? "PAID" : "PENDING",
-      },
-      include: {
-        user: true,
-      },
-    });
+    const { registration } = result;
 
     // If event is free, directly complete the registration and return success
     if (event.price === 0) {

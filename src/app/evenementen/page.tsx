@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
+import { hasCapacityLimit, occupiedSeatsFilter } from "@/lib/capacity";
 import type { Event } from "@prisma/client";
 import { Calendar, MapPin, Clock, ArrowRight, Archive } from "lucide-react";
 
@@ -30,6 +31,25 @@ export default async function Agenda() {
     });
   } catch (error) {
     console.error("Failed to fetch events for agenda page:", error);
+  }
+
+  // Events that reached their capacity (rule 4.2.8)
+  const fullEventIds = new Set<string>();
+  const limitedEvents = events.filter((e) => hasCapacityLimit(e.maxParticipants));
+  if (limitedEvents.length > 0) {
+    try {
+      const counts = await prisma.registration.groupBy({
+        by: ["eventId"],
+        where: { eventId: { in: limitedEvents.map((e) => e.id) }, ...occupiedSeatsFilter() },
+        _count: { _all: true },
+      });
+      for (const e of limitedEvents) {
+        const occupied = counts.find((c) => c.eventId === e.id)?._count._all ?? 0;
+        if (occupied >= (e.maxParticipants ?? 0)) fullEventIds.add(e.id);
+      }
+    } catch (error) {
+      console.error("Failed to count occupied seats for agenda page:", error);
+    }
   }
 
   const formatDate = (date: Date) => {
@@ -130,9 +150,15 @@ export default async function Agenda() {
                   </div>
 
                   <div className="flex items-center justify-between pt-4 border-t border-gray-50">
-                    <span className="text-xs text-gray-400">
-                      {event.maxParticipants ? `Maximaal ${event.maxParticipants} deelnemers` : "Onbeperkt aantal plaatsen"}
-                    </span>
+                    {fullEventIds.has(event.id) ? (
+                      <span className="inline-flex items-center px-3 py-1 text-xs font-bold text-uvon-purple bg-uvon-lavender rounded-full">
+                        Volgeboekt
+                      </span>
+                    ) : (
+                      <span className="text-xs text-gray-400">
+                        {event.maxParticipants ? `Maximaal ${event.maxParticipants} deelnemers` : "Onbeperkt aantal plaatsen"}
+                      </span>
+                    )}
                     <Link
                       href={`/evenementen/${event.id}`}
                       className="inline-flex items-center px-6 py-3 text-sm font-semibold text-white bg-uvon-purple hover:bg-uvon-accent rounded-full shadow transition-all duration-300 transform hover:-translate-y-0.5"
