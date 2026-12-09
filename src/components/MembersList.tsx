@@ -7,7 +7,6 @@ import { Search, Globe, Linkedin, Users, Filter } from "lucide-react";
 export interface Member {
   id: string;
   name: string;
-  email: string;
   companyName: string | null;
   businessSector: string | null;
   description: string | null;

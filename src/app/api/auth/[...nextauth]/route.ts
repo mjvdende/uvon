@@ -70,7 +70,10 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret: process.env.NEXTAUTH_SECRET || "uvon-noord-brabant-secret-key-3392",
+  // No hard-coded fallback: this repository is public, so a default secret would let anyone
+  // forge session tokens. NextAuth refuses to run in production without NEXTAUTH_SECRET and
+  // generates a temporary secret in development.
+  secret: process.env.NEXTAUTH_SECRET,
 };
 
 const handler = NextAuth(authOptions);

@@ -1,5 +1,6 @@
 import React from "react";
 import prisma from "@/lib/db";
+import { GUEST_HASH, PENDING_APPROVAL_HASH } from "@/lib/account-status";
 import MembersList, { type Member } from "@/components/MembersList";
 
 export const dynamic = "force-dynamic";
@@ -12,17 +13,18 @@ export const metadata = {
 export default async function LedenOverzicht() {
   let members: Member[] = [];
   try {
-    // Fetch users whose role is MEMBER or ADMIN, and exclude users pending approval
+    // Fetch active members only: exclude applicants pending approval and guest registrants
+    // (guest records hold contact details such as phone numbers and are not members).
+    // E-mail addresses are not selected: this page is public and does not show them.
     members = await prisma.user.findMany({
       where: {
         passwordHash: {
-          not: "DEACTIVATED_PENDING_APPROVAL",
+          notIn: [PENDING_APPROVAL_HASH, GUEST_HASH],
         },
       },
       select: {
         id: true,
         name: true,
-        email: true,
         companyName: true,
         businessSector: true,
         description: true,

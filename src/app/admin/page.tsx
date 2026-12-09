@@ -1,7 +1,6 @@
 import React from "react";
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { adminUserSelect, requireAdmin, toAdminUser } from "@/lib/admin-auth";
 import prisma from "@/lib/db";
 import AdminDashboard, { type AdminDashboardProps } from "@/components/AdminDashboard";
 
@@ -13,10 +12,9 @@ export const metadata = {
 };
 
 export default async function AdminPage() {
-  const session = await getServerSession(authOptions);
-
-  // Secure checks
-  if (!session || !session.user || session.user.role !== "ADMIN") {
+  // Secure checks (session + current role in the database)
+  const session = await requireAdmin();
+  if (!session) {
     redirect("/leden/login");
   }
 
@@ -27,9 +25,12 @@ export default async function AdminPage() {
   let documents: AdminDashboardProps["initialDocuments"] = [];
 
   try {
-    users = await prisma.user.findMany({
+    const dbUsers = await prisma.user.findMany({
+      select: adminUserSelect,
       orderBy: { name: "asc" },
     });
+    // Never send password hashes to the browser.
+    users = dbUsers.map(toAdminUser);
 
     const dbEvents = await prisma.event.findMany({
       orderBy: { date: "desc" },
