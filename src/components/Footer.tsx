@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Mail, Landmark, FileText, Facebook, Linkedin, Instagram } from "lucide-react";
 
 export default function Footer() {
@@ -30,9 +31,15 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
           {/* Brand Column */}
           <div className="col-span-1 md:col-span-2">
-            <span className="font-display text-2xl font-bold text-white tracking-tight">
-              UVON <span className="text-uvon-accent">Noord-Brabant</span>
-            </span>
+            <Link href="/" className="inline-block bg-white rounded-2xl px-4 py-3" aria-label="UVON Noord-Brabant, naar de homepage">
+              <Image
+                src="/images/logo-uvon.png"
+                alt="UVON Noord-Brabant – Unie Vrouwelijke Ondernemers"
+                width={943}
+                height={343}
+                className="h-12 w-auto"
+              />
+            </Link>
             <p className="mt-4 text-sm text-gray-400 leading-relaxed max-w-sm">
               Een inspirerend en dynamisch netwerk voor ondernemende vrouwen. Wij bieden onderlinge contacten, inspiratie en ontspanning via onze maandelijkse netwerkbijeenkomsten.
             </p>

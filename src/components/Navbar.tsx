@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, X, ChevronDown, User, LogOut, Lock } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
@@ -63,13 +64,15 @@ export default function Navbar() {
         <div className="flex justify-between h-20">
           {/* Logo & Brand */}
           <div className="flex items-center">
-            <Link href="/" className="flex flex-col">
-              <span className="font-display text-xl font-bold tracking-tight text-uvon-purple">
-                UVON
-              </span>
-              <span className="text-[10px] uppercase tracking-wider text-uvon-accent font-semibold -mt-1">
-                Noord-Brabant
-              </span>
+            <Link href="/" className="flex items-center" aria-label="UVON Noord-Brabant, naar de homepage">
+              <Image
+                src="/images/logo-uvon.png"
+                alt="UVON Noord-Brabant – Unie Vrouwelijke Ondernemers"
+                width={943}
+                height={343}
+                priority
+                className="h-12 w-auto"
+              />
             </Link>
           </div>
 
