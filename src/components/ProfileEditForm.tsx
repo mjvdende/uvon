@@ -265,7 +265,7 @@ export default function ProfileEditForm({ user }: ProfileEditFormProps) {
               name="newPassword"
               value={formData.newPassword}
               onChange={handleChange}
-              placeholder="Minimaal 6 tekens"
+              placeholder="Minimaal 12 tekens"
               className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-uvon-purple/20 focus:border-uvon-purple transition-all text-sm"
             />
           </div>

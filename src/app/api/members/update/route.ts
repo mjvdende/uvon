@@ -4,6 +4,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/account-status";
 
 export async function POST(request: Request) {
   try {
@@ -60,8 +61,8 @@ export async function POST(request: Request) {
         );
       }
 
-      if (newPassword.length < 6) {
-        return NextResponse.json({ error: "Het nieuwe wachtwoord moet minimaal 6 tekens bevatten." }, { status: 400 });
+      if (newPassword.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json({ error: PASSWORD_TOO_SHORT_MESSAGE }, { status: 400 });
       }
 
       // Verify current password (if user had no password set, passwordHash will be "DEACTIVATED_PENDING_APPROVAL" or similar, but active users must have valid hashes)
