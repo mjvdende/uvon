@@ -68,9 +68,11 @@ uvon/
 │   │   ├── globals.css        # Tailwind v4 import & custom CSS color tokens
 │   │   ├── layout.tsx         # Root layout with Google Fonts (Inter + Outfit) & Navbar/Footer
 │   │   └── page.tsx           # Homepage with hero, upcoming events, pillars, CTA
+│   ├── content/               # Static site content (e.g. slider.ts: homepage slider photos)
 │   ├── components/            # Reusable UI & client components
 │   │   ├── AdminDashboard.tsx # Comprehensive admin panel tabs & modals
 │   │   ├── EventRegistrationForm.tsx # Dual-tab event registration (member vs guest)
+│   │   ├── HeroSlider.tsx     # Homepage photo slider (hero background)
 │   │   ├── Footer.tsx         # Site footer
 │   │   ├── MembersList.tsx    # Filterable member cards & modal
 │   │   ├── Navbar.tsx         # Responsive header with session indicator & navigation

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Mail, Landmark, FileText, Send, CheckCircle2, AlertCircle } from "lucide-react";
 
 export default function Contact() {
@@ -122,10 +123,12 @@ export default function Contact() {
             {/* Decorative block */}
             <div className="relative h-60 rounded-3xl overflow-hidden shadow-sm hidden lg:block">
               {/* Image representing Noord-Brabant or professional women */}
-              <img
-                src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600"
-                alt="UVON Netwerk"
-                className="w-full h-full object-cover filter brightness-75"
+              <Image
+                src="/images/slider/03-groepsfoto-de-wereld.jpg"
+                alt="Groepsfoto van UVON-leden in een restaurant"
+                fill
+                sizes="(min-width: 1024px) 33vw, 100vw"
+                className="object-cover brightness-75"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-uvon-dark/80 via-transparent to-transparent flex items-end p-6">
                 <p className="text-white text-sm font-medium leading-snug">

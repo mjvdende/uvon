@@ -275,7 +275,7 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 
 | Route                                | View / Page Component                  | Allowed Roles     | Data Dependencies                                                 | Description                                                                                                    |
 | :----------------------------------- | :------------------------------------- | :---------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `/`                                  | `src/app/page.tsx`                     | All (Public)      | Next 3 upcoming published events (`Event.date >= today`)          | Homepage with Hero, association pillars, next events carousel, member CTA.                                     |
+| `/`                                  | `src/app/page.tsx`                     | All (Public)      | Next 3 upcoming published events (`Event.date >= today`); slider photos (`src/content/slider.ts`) | Homepage with photo-slider hero (`HeroSlider`, §7.2), association pillars, next events, member CTA.            |
 | `/evenementen`                       | `src/app/evenementen/page.tsx`         | All (Public)      | All upcoming published events                                     | Public agenda showing upcoming dinners, workshops, and gatherings with cards.                                  |
 | `/evenementen/[id]`                  | `src/app/evenementen/[id]/page.tsx`    | All (Public)      | Single `Event` by UUID                                            | Detailed event program, location, time, capacity, and `EventRegistrationForm`.                                 |
 | `/evenementen/archief`               | `src/app/evenementen/archief/page.tsx` | All (Public)      | Past published events (`Event.date < today`)                      | Archive of historical UVON events.                                                                             |
@@ -284,7 +284,7 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 | `/leden/login`                       | `src/app/leden/login/page.tsx`         | All (Public)      | NextAuth `signIn`                                                 | Email/password login form with Dutch error messaging.                                                          |
 | `/leden/profiel`                     | `src/app/leden/profiel/page.tsx`       | `MEMBER`, `ADMIN` | Current `User`, all `Document`s, user's `Registration`s           | Member portal with `ProfileEditForm`, internal document downloads, and registration history.                   |
 | `/admin`                             | `src/app/admin/page.tsx`               | `ADMIN` only      | All `User`s, `Event`s, `Registration`s, `Document`s               | Board management portal (`AdminDashboard`) with tabs for stats, events, registrations, members, and documents. |
-| `/organisatie/bestuur-en-commissies` | `.../bestuur-en-commissies/page.tsx`   | All (Public)      | Static                                                            | Board members, committee profiles, and association background.                                                 |
+| `/organisatie/bestuur-en-commissies` | `.../bestuur-en-commissies/page.tsx`   | All (Public)      | Static (portraits in `public/images/bestuur`)                     | Real board members (name, role, portrait) and Programma/PR committee members, as on the old site.              |
 | `/organisatie/privacyverklaring`     | `.../privacyverklaring/page.tsx`       | All (Public)      | Static                                                            | AVG / GDPR privacy policy.                                                                                     |
 | `/contact`                           | `src/app/contact/page.tsx`             | All (Public)      | None                                                              | Contact information and form submitting to `/api/contact`.                                                     |
 
@@ -383,7 +383,7 @@ To maintain the application's clean, approachable modern look:
 
 ## 7. Change Proposal: Photos & Homepage Slider
 
-> **Status: PROPOSED — awaiting approval (2026-12-09).** Nothing in this section is implemented yet. Once approved, the accepted parts are folded into sections 1, 3 and 4 and this section is removed.
+> **Status:** Phase 1 (§7.2) **approved and implemented** (2026-12-09). Phase 2 (§7.3) and the open decisions in §7.6 are still **proposed**, awaiting approval.
 
 ### 7.1 Background
 
@@ -407,7 +407,9 @@ Why the current photos look poor: the slider shows 1170×450 crops with heavy JP
 3. **Size:** height `70vh` on desktop (max 720 px), `55vh` on mobile. Images use `object-cover` with a per-slide focal point (`objectPosition`), because faces in group photos are often off-centre.
 4. **Images:** served through `next/image` (automatic WebP/AVIF and responsive sizes, `sizes="100vw"`, first slide `priority`, others lazy).
 5. **Content source (Phase 1):** 8–10 hand-picked photos stored in `public/slider/` and listed in `src/content/slider.ts` as `{ src, alt, focal }`. Initial set: the full-size originals of the current slider photos (not the 1170×450 crops), replaced by better originals from the client as they arrive.
-6. **Changes elsewhere:** real UVON logo in `Navbar` and `Footer` (vector/SVG or ≥1000 px PNG from the client); board page uses the real board members and portraits; Unsplash photo on the contact page replaced by an UVON event photo.
+6. **Changes elsewhere:** real UVON logo (`public/images/logo-uvon.png`, white made transparent) in `Navbar` and, on a white chip, in the dark `Footer`; board page uses the real board members and portraits from the old site (to be confirmed by the board); Unsplash photo on the contact page replaced by an UVON event photo.
+7. **Assets:** slider photos are the old site's full-size uploads, re-encoded to max 2400 px wide (JPEG q82). The best available logo is only a 1000×400 JPEG and several portraits are 150–250 px; replace them with originals from the client (§7.4).
+8. **Performance:** only the current slide and its two neighbours are mounted, so the browser does not download all photos up front.
 
 ### 7.3 Phase 2 — Photos managed by the board (admin)
 
@@ -443,7 +445,7 @@ One-time migration: a script imports past events and their gallery photos from t
 
 ### 7.6 Open decisions
 
-1. Start with Phase 1 only, or Phase 1 + 2 together?
-2. Slider as the hero background with text on top (proposed), or as a separate band above the text like the old site?
+1. ~~Start with Phase 1 only, or Phase 1 + 2 together?~~ Decided 2026-12-09: Phase 1 first.
+2. Slider as the hero background with text on top (implemented this way), or as a separate band above the text like the old site?
 3. Migrate the old archive galleries: all events, only the last two years, or none?
 4. Event galleries public or members-only?

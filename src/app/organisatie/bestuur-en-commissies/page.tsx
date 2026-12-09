@@ -1,68 +1,36 @@
 import React from "react";
 import Image from "next/image";
-import { Mail, Linkedin, Users, Calendar, ShieldCheck } from "lucide-react";
 
 export const metadata = {
   title: "Bestuur & Commissies",
   description: "Maak kennis met het bestuur en de commissies van UVON Noord-Brabant.",
 };
 
+interface Person {
+  name: string;
+  role?: string;
+  image: string;
+}
+
 export default function BestuurEnCommissies() {
-  const boardMembers = [
+  // Bron: huidige site uvonnoordbrabant.nl (december 2026). Laat het bestuur dit bevestigen.
+  const boardMembers: Person[] = [
+    { name: "Petie Bezemer", role: "Voorzitter", image: "/images/bestuur/petie-bezemer.jpg" },
+    { name: "Janita Hurkmans", role: "Penningmeester", image: "/images/bestuur/janita-hurkmans.jpg" },
+    { name: "Emmie van de Venn", role: "Secretaris", image: "/images/bestuur/emmie-van-de-venn.jpg" },
     {
-      name: "Sabine de Wit",
-      role: "Voorzitter",
-      company: "De Wit Organisatieadvies",
-      description:
-        "Sabine leidt de vereniging met een visie op verbinding en groei. Ze zorgt voor de strategische koers en vertegenwoordigt UVON Noord-Brabant naar buiten toe.",
-      image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400",
-      email: "voorzitter@uvonnoordbrabant.nl",
-      linkedin: "https://linkedin.com/in/sabine-de-wit",
-    },
-    {
-      name: "Marieke van de Ven",
-      role: "Secretaris",
-      company: "Van de Ven Consultancy",
-      description:
-        "Marieke is het aanspreekpunt voor interne communicatie, beheert de notulen en de ledenadministratie. Ze zorgt dat alles binnen de vereniging organisatorisch op rolletjes loopt.",
-      image: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400",
-      email: "secretaris@uvonnoordbrabant.nl",
-      linkedin: "https://linkedin.com/in/marieke-van-de-ven",
-    },
-    {
-      name: "Esther de Boer",
-      role: "Penningmeester",
-      company: "De Boer & Partners Advocaten",
-      description:
-        "Esther draagt zorg voor de financiële gezondheid van de vereniging. Ze beheert de budgetten, de contributie-inning en stelt het financieel jaarverslag op.",
-      image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
-      email: "penningmeester@uvonnoordbrabant.nl",
-      linkedin: "https://linkedin.com/in/esther-de-boer",
+      name: "Pieternel van Lawick van Pabst",
+      role: "Algemeen bestuurslid",
+      image: "/images/bestuur/pieternel-van-lawick-van-pabst.jpg",
     },
   ];
 
-  const committees = [
-    {
-      title: "Programmacommissie",
-      icon: <Calendar className="h-6 w-6 text-uvon-purple" />,
-      description:
-        "Verantwoordelijk voor het organiseren van de maandelijkse bijeenkomsten. Zij selecteren de thema's, zoeken inspirerende locaties in Noord-Brabant en stemmen af met gastsprekers.",
-      members: "Sandra Janssen (Voorzitter), Marieke van de Ven",
-    },
-    {
-      title: "Ledencommissie",
-      icon: <Users className="h-6 w-6 text-uvon-purple" />,
-      description:
-        "Begeleidt de introductie van nieuwe en potentiële leden. Zij organiseren kennismakingsgesprekken en zorgen ervoor dat nieuwe ondernemers zich snel thuis voelen binnen ons netwerk.",
-      members: "Sabine de Wit, Esther de Boer",
-    },
-    {
-      title: "Kascommissie",
-      icon: <ShieldCheck className="h-6 w-6 text-uvon-purple" />,
-      description:
-        "Controleert jaarlijks de boeken en het financieel beheer van de penningmeester ter voorbereiding op de Algemene Ledenvergadering (ALV).",
-      members: "Wisselende bezetting van twee leden",
-    },
+  const committeeMembers: Person[] = [
+    { name: "Marjon van Antwerpen", image: "/images/bestuur/marjon-van-antwerpen.jpg" },
+    { name: "Thea Thijssen", image: "/images/bestuur/thea-thijssen.jpg" },
+    { name: "Anouk van de Laar", image: "/images/bestuur/anouk-van-de-laar.jpg" },
+    { name: "Christel van der Heijden", image: "/images/bestuur/christel-van-der-heijden.jpg" },
+    { name: "Monique Brouwers", image: "/images/bestuur/monique-brouwers.jpg" },
   ];
 
   return (
@@ -82,47 +50,26 @@ export default function BestuurEnCommissies() {
 
         {/* Board Members Section */}
         <div className="mb-24">
-          <h2 className="font-display text-2xl md:text-3xl font-bold text-uvon-purple mb-10 text-center md:text-left">
-            Het Dagelijks Bestuur
+          <h2 className="font-display text-2xl md:text-3xl font-bold text-uvon-purple mb-4 text-center md:text-left">
+            Het Bestuur
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <p className="text-gray-600 leading-relaxed max-w-3xl mb-10 text-center md:text-left">
+            Het bestuur bewaakt de doelstelling van de vereniging, het goede klimaat binnen de vereniging en de algehele
+            voortgang van de activiteiten, netwerkbijeenkomsten, groei en bloei van de UVON Noord-Brabant.
+          </p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
             {boardMembers.map((member) => (
               <div
                 key={member.name}
-                className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow duration-300"
+                className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 flex flex-col items-center text-center hover:shadow-md transition-shadow duration-300"
               >
-                <div>
-                  <div className="relative h-64 bg-uvon-purple/5">
-                    <Image src={member.image} alt={member.name} fill className="object-cover" />
-                    <div className="absolute bottom-4 left-4 bg-uvon-purple text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow">
-                      {member.role}
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <h3 className="font-display text-xl font-bold text-uvon-purple">{member.name}</h3>
-                    <p className="text-sm font-medium text-uvon-accent mt-0.5">{member.company}</p>
-                    <p className="text-gray-600 text-sm mt-4 leading-relaxed">{member.description}</p>
-                  </div>
+                <div className="relative h-32 w-32 md:h-40 md:w-40 rounded-full overflow-hidden ring-4 ring-uvon-lavender">
+                  <Image src={member.image} alt={member.name} fill sizes="160px" className="object-cover" />
                 </div>
-                {/* Contact Links */}
-                <div className="px-6 pb-6 pt-4 border-t border-gray-50 flex items-center gap-4 text-gray-500 text-sm">
-                  <a
-                    href={`mailto:${member.email}`}
-                    className="flex items-center hover:text-uvon-purple transition-colors"
-                  >
-                    <Mail className="h-4 w-4 mr-1.5" />
-                    E-mail
-                  </a>
-                  <a
-                    href={member.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center hover:text-uvon-purple transition-colors ml-auto"
-                  >
-                    <Linkedin className="h-4 w-4 mr-1.5" />
-                    LinkedIn
-                  </a>
-                </div>
+                <h3 className="font-display text-lg md:text-xl font-bold text-uvon-purple mt-5">{member.name}</h3>
+                <span className="mt-2 rounded-full px-3 py-1 text-xs font-semibold bg-uvon-light text-uvon-purple">
+                  {member.role}
+                </span>
               </div>
             ))}
           </div>
@@ -130,34 +77,23 @@ export default function BestuurEnCommissies() {
 
         {/* Committees Section */}
         <div>
-          <h2 className="font-display text-2xl md:text-3xl font-bold text-uvon-purple mb-10 text-center md:text-left">
-            Onze Commissies
+          <h2 className="font-display text-2xl md:text-3xl font-bold text-uvon-purple mb-4 text-center md:text-left">
+            Programma- en PR-commissie
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {committees.map((committee) => (
+          <p className="text-gray-600 leading-relaxed max-w-3xl mb-10 text-center md:text-left">
+            Binnen onze vereniging zijn twee commissies actief die belast zijn met een deeltaak: de Programmacommissie,
+            die de bijeenkomsten organiseert, en de PR- en socialmediacommissie.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6">
+            {committeeMembers.map((member) => (
               <div
-                key={committee.title}
-                className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between"
+                key={member.name}
+                className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col items-center text-center"
               >
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-uvon-light flex items-center justify-center mb-6">
-                    {committee.icon}
-                  </div>
-                  <h3 className="font-display text-lg font-bold text-uvon-purple mb-3">
-                    {committee.title}
-                  </h3>
-                  <p className="text-gray-600 text-sm sm:text-base leading-relaxed mb-6">
-                    {committee.description}
-                  </p>
+                <div className="relative h-24 w-24 rounded-full overflow-hidden ring-4 ring-uvon-light">
+                  <Image src={member.image} alt={member.name} fill sizes="96px" className="object-cover" />
                 </div>
-                <div className="pt-4 border-t border-gray-50">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                    Commissieleden
-                  </span>
-                  <span className="text-sm font-medium text-uvon-purple mt-1 block">
-                    {committee.members}
-                  </span>
-                </div>
+                <h3 className="font-display text-base font-bold text-uvon-purple mt-4">{member.name}</h3>
               </div>
             ))}
           </div>

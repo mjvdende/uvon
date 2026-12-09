@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/db";
+import HeroSlider from "@/components/HeroSlider";
+import { sliderImages } from "@/content/slider";
 import { Calendar, MapPin, Clock, ArrowRight, CheckCircle2, Users, Award, Zap } from "lucide-react";
 
 // Force dynamic rendering to always fetch latest events and database changes
@@ -39,20 +41,16 @@ export default async function Home() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* 1. Hero Section */}
-      <section className="relative bg-gradient-to-br from-uvon-dark via-uvon-purple to-uvon-dark text-white py-24 md:py-32 overflow-hidden">
-        {/* Subtle decorative circles */}
-        <div className="absolute top-1/4 left-1/10 w-96 h-96 bg-uvon-accent/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/10 w-96 h-96 bg-uvon-lavender/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <HeroSlider images={sliderImages}>
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <div className="max-w-3xl">
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-uvon-lavender/10 text-uvon-lavender border border-uvon-lavender/20 mb-6">
               Netwerk voor Ondernemende Vrouwen
             </span>
-            <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-none mb-6">
+            <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-none mb-6 drop-shadow-lg">
               Een inspirerend netwerk voor <span className="text-uvon-lavender">ondernemende vrouwen</span>
             </h1>
-            <p className="text-lg md:text-xl text-gray-300 mb-10 leading-relaxed">
+            <p className="text-lg md:text-xl text-white/90 mb-10 drop-shadow leading-relaxed">
               UVON Noord-Brabant is een dynamische, actieve vereniging van vrouwelijke professionals met een eigen bedrijf en directeuren op directieniveau. Ontdek zakelijke vriendschappen, inspiratie en persoonlijke groei.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
@@ -72,7 +70,7 @@ export default async function Home() {
             </div>
           </div>
         </div>
-      </section>
+      </HeroSlider>
 
       {/* 2. Core Strengths / Intro Section */}
       <section className="py-20 bg-white">
