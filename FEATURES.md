@@ -342,6 +342,7 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
    - The API no longer reveals whether an e-mail address belongs to a member account (the old 404 _"Lidmaatschapsaccount met dit e-mailadres niet gevonden."_ is removed).
    - **UI:** the "Aanmelden als Lid" tab of `EventRegistrationForm` shows, when logged in, _"Je bent ingelogd als {naam}"_ and a single registration button (no e-mail field). When not logged in it shows a short explanation and a button _"Inloggen om je aan te melden"_ linking to `/leden/login?callbackUrl=/evenementen/{id}`.
    - `/leden/login` honours a `callbackUrl` query parameter after a successful login, but only for relative paths on this site (starting with `/` and not `//`); otherwise it goes to `/leden/profiel` as before.
+10. **Unpublished Events:** Events with `published: false` are drafts. `/evenementen/[id]` returns 404 for them unless the visitor is an admin (board preview), and `POST /api/events/register` rejects them with HTTP 404 _"Bijeenkomst niet gevonden."_ (security issue #22).
 
 ### 4.3 Members & Directory
 

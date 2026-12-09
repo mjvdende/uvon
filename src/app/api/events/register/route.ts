@@ -29,7 +29,8 @@ export async function POST(request: Request) {
       where: { id: eventId },
     });
 
-    if (!event) {
+    // Draft (unpublished) events cannot be registered for (issue #22)
+    if (!event || !event.published) {
       return NextResponse.json({ error: "Bijeenkomst niet gevonden." }, { status: 404 });
     }
 
