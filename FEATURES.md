@@ -168,12 +168,17 @@ sequenceDiagram
     end
 
     alt isMember === true
-        API->>DB: Query User by email
-        alt User not found
-            API-->>User: 404 Member account not found
+        Note over User,API: Requires a logged-in session; the e-mail in the body is ignored
+        alt No session, or session user not an active member
+            API-->>User: 401 "Log in om je als lid aan te melden."
         end
+        API->>DB: Use User from session (session.user.id)
     else isMember === false (Guest)
-        API->>DB: Find or create User with passwordHash="GUEST_USER_NO_PASSWORD"
+        API->>DB: Query User by email
+        alt Email belongs to an active member account
+            API-->>User: 409 "Dit e-mailadres hoort bij een lidmaatschap. Log in om je als lid aan te melden."
+        end
+        API->>DB: Reuse existing guest/applicant record, or create User with passwordHash="GUEST_USER_NO_PASSWORD"
     end
 
     API->>DB: Check existing registration [userId, eventId]
@@ -330,6 +335,13 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
    - A payment that is confirmed (webhook or mock checkout) for an existing `PENDING` registration is always honoured, even if the event has filled up meanwhile.
    - `null` or `0` means unlimited capacity.
    - **UI:** `/evenementen/[id]` shows the remaining seats when a limit is set (e.g. _"Nog 5 van 40 plaatsen beschikbaar"_). When the event is full it replaces `EventRegistrationForm` with a _"Volgeboekt"_ notice. The agenda card on `/evenementen` shows a _"Volgeboekt"_ badge for full events.
+9. **Member Registration Requires Login:** Registering "als lid" is only possible for a logged-in member. (Security issue #15: previously anyone who knew a member's e-mail address could register that member.)
+   - `POST /api/events/register` with `isMember: true` uses the user from the session (`session.user.id`) and ignores any `email` in the request body. Without a session, or when the session user no longer exists or is not an active member (pending applicant or guest), the API responds HTTP 401 with _"Log in om je als lid aan te melden."_
+   - An **active member** is a `User` whose `passwordHash` is neither `"DEACTIVATED_PENDING_APPROVAL"` nor `"GUEST_USER_NO_PASSWORD"`.
+   - A guest registration (`isMember: false`) with the e-mail address of an active member is rejected with HTTP 409 _"Dit e-mailadres hoort bij een lidmaatschap. Log in om je als lid aan te melden."_ and creates no registration. Earlier guest records and pending applicants with that e-mail are reused as before.
+   - The API no longer reveals whether an e-mail address belongs to a member account (the old 404 _"Lidmaatschapsaccount met dit e-mailadres niet gevonden."_ is removed).
+   - **UI:** the "Aanmelden als Lid" tab of `EventRegistrationForm` shows, when logged in, _"Je bent ingelogd als {naam}"_ and a single registration button (no e-mail field). When not logged in it shows a short explanation and a button _"Inloggen om je aan te melden"_ linking to `/leden/login?callbackUrl=/evenementen/{id}`.
+   - `/leden/login` honours a `callbackUrl` query parameter after a successful login, but only for relative paths on this site (starting with `/` and not `//`); otherwise it goes to `/leden/profiel` as before.
 
 ### 4.3 Members & Directory
 

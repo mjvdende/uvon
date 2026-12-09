@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Calendar, User, Mail, Phone, Building2, Send, CheckCircle2, AlertCircle, CreditCard } from "lucide-react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { Calendar, User, Mail, Phone, Building2, Send, CheckCircle2, AlertCircle, CreditCard, LogIn } from "lucide-react";
 
 interface EventProps {
   event: {
@@ -13,6 +15,8 @@ interface EventProps {
 }
 
 export default function EventRegistrationForm({ event }: EventProps) {
+  const { data: session, status: sessionStatus } = useSession();
+  const isLoggedIn = sessionStatus === "authenticated";
   const [isMember, setIsMember] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -40,7 +44,7 @@ export default function EventRegistrationForm({ event }: EventProps) {
 
     try {
       const payload = isMember
-        ? { eventId: event.id, isMember: true, email: formData.email } // simplified for demo
+        ? { eventId: event.id, isMember: true } // the server uses the logged-in session (rule 4.2.9)
         : { eventId: event.id, isMember: false, ...formData };
 
       const response = await fetch("/api/events/register", {
@@ -128,26 +132,17 @@ export default function EventRegistrationForm({ event }: EventProps) {
       <form onSubmit={handleRegister} className="space-y-5">
         {isMember ? (
           <div className="space-y-4">
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Ben je al lid van UVON Noord-Brabant? Vul hieronder je e-mailadres in om je aan te melden. 
-              <br/>
-              <span className="text-xs text-gray-400 italic">Tip: log in via het menu om dit formulier automatisch in te vullen.</span>
-            </p>
-            <div>
-              <label htmlFor="member-email" className="block text-sm font-medium text-gray-700 mb-1.5">
-                E-mailadres lidmaatschap <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                id="member-email"
-                name="email"
-                required
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="naam@voorbeeld.nl"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-uvon-purple/20 focus:border-uvon-purple transition-all text-sm"
-              />
-            </div>
+            {isLoggedIn ? (
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Je bent ingelogd als{" "}
+                <span className="font-semibold text-uvon-purple">{session?.user?.name}</span>. Klik hieronder om je aan te
+                melden voor deze bijeenkomst.
+              </p>
+            ) : (
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Ben je lid van UVON Noord-Brabant? Log in om je als lid aan te melden.
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -253,30 +248,40 @@ export default function EventRegistrationForm({ event }: EventProps) {
           </div>
         )}
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={status.type === "loading"}
-          className="w-full inline-flex items-center justify-center px-6 py-4 text-sm font-semibold text-white bg-uvon-purple hover:bg-uvon-accent rounded-xl shadow transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
-        >
-          {status.type === "loading" ? (
-            "Inschrijving verwerken..."
-          ) : (
-            <>
-              {event.price > 0 && !isMember ? (
-                <>
-                  Inschrijven & Betalen via Mollie
-                  <CreditCard className="ml-2 h-4 w-4" />
-                </>
-              ) : (
-                <>
-                  Inschrijven bijeenkomst
-                  <Send className="ml-2 h-4 w-4" />
-                </>
-              )}
-            </>
-          )}
-        </button>
+        {/* Submit Button (members who are not logged in get a login link instead) */}
+        {isMember && !isLoggedIn ? (
+          <Link
+            href={`/leden/login?callbackUrl=${encodeURIComponent(`/evenementen/${event.id}`)}`}
+            className="w-full inline-flex items-center justify-center px-6 py-4 text-sm font-semibold text-white bg-uvon-purple hover:bg-uvon-accent rounded-xl shadow transition-all duration-300"
+          >
+            Inloggen om je aan te melden
+            <LogIn className="ml-2 h-4 w-4" />
+          </Link>
+        ) : (
+          <button
+            type="submit"
+            disabled={status.type === "loading"}
+            className="w-full inline-flex items-center justify-center px-6 py-4 text-sm font-semibold text-white bg-uvon-purple hover:bg-uvon-accent rounded-xl shadow transition-all duration-300 disabled:opacity-50 disabled:pointer-events-none"
+          >
+            {status.type === "loading" ? (
+              "Inschrijving verwerken..."
+            ) : (
+              <>
+                {event.price > 0 && !isMember ? (
+                  <>
+                    Inschrijven & Betalen via Mollie
+                    <CreditCard className="ml-2 h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    Inschrijven bijeenkomst
+                    <Send className="ml-2 h-4 w-4" />
+                  </>
+                )}
+              </>
+            )}
+          </button>
+        )}
       </form>
     </div>
   );
