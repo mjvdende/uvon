@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
 
 // Helper to verify admin session
 async function verifyAdmin() {
   const session = await getServerSession(authOptions);
-  if (!session || !session.user || (session.user as any).role !== "ADMIN") {
+  if (!session || !session.user || session.user.role !== "ADMIN") {
     return false;
   }
   return true;
@@ -91,7 +92,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "ID, naam en e-mailadres zijn verplichte velden." }, { status: 400 });
     }
 
-    const updateData: any = {
+    const updateData: Prisma.UserUpdateInput = {
       name,
       email,
       companyName: companyName || null,

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
-import AdminDashboard from "@/components/AdminDashboard";
+import AdminDashboard, { type AdminDashboardProps } from "@/components/AdminDashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -16,26 +16,27 @@ export default async function AdminPage() {
   const session = await getServerSession(authOptions);
 
   // Secure checks
-  if (!session || !session.user || (session.user as any).role !== "ADMIN") {
+  if (!session || !session.user || session.user.role !== "ADMIN") {
     redirect("/leden/login");
   }
 
   // Fetch initial data for dashboard in parallel/sequential
-  let users: any[] = [];
-  let events: any[] = [];
-  let registrations: any[] = [];
-  let documents: any[] = [];
+  let users: AdminDashboardProps["initialUsers"] = [];
+  let events: AdminDashboardProps["initialEvents"] = [];
+  let registrations: AdminDashboardProps["initialRegistrations"] = [];
+  let documents: AdminDashboardProps["initialDocuments"] = [];
 
   try {
     users = await prisma.user.findMany({
       orderBy: { name: "asc" },
     });
 
-    events = await prisma.event.findMany({
+    const dbEvents = await prisma.event.findMany({
       orderBy: { date: "desc" },
     });
+    events = dbEvents.map((event) => ({ ...event, date: event.date.toISOString() }));
 
-    registrations = await prisma.registration.findMany({
+    const dbRegistrations = await prisma.registration.findMany({
       include: {
         user: {
           select: {
@@ -48,10 +49,18 @@ export default async function AdminPage() {
         createdAt: "desc",
       },
     });
+    registrations = dbRegistrations.map((registration) => ({
+      ...registration,
+      createdAt: registration.createdAt.toISOString(),
+    }));
 
-    documents = await prisma.document.findMany({
+    const dbDocuments = await prisma.document.findMany({
       orderBy: { uploadedAt: "desc" },
     });
+    documents = dbDocuments.map((document) => ({
+      ...document,
+      uploadedAt: document.uploadedAt.toISOString(),
+    }));
   } catch (error) {
     console.error("Failed to fetch initial admin dashboard data:", error);
   }

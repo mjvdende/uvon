@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, ChevronDown, User, LogOut, Lock } from "lucide-react";
@@ -13,11 +13,13 @@ export default function Navbar() {
 
   const { data: session } = useSession();
 
-  // Close mobile menu on path changes
-  useEffect(() => {
+  // Close mobile menu on path changes (adjust state during render instead of in an effect)
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setIsOpen(false);
     setActiveDropdown(null);
-  }, [pathname]);
+  }
 
   const toggleDropdown = (name: string) => {
     setActiveDropdown(activeDropdown === name ? null : name);
@@ -48,7 +50,7 @@ export default function Navbar() {
           ? [{ name: "Inloggen", href: "/leden/login" }]
           : [
               { name: "Mijn Profiel", href: "/leden/profiel" },
-              ...((session?.user as any)?.role === "ADMIN" ? [{ name: "Beheer", href: "/admin" }] : []),
+              ...(session?.user?.role === "ADMIN" ? [{ name: "Beheer", href: "/admin" }] : []),
             ]),
       ],
     },
@@ -119,7 +121,7 @@ export default function Navbar() {
                     className="flex items-center text-sm font-medium text-uvon-purple hover:text-uvon-accent px-3 py-2 rounded-md hover:bg-uvon-light transition-colors"
                   >
                     <User className="h-4 w-4 mr-1" />
-                    {((session?.user as any)?.name || "").split(" ")[0]}
+                    {(session?.user?.name || "").split(" ")[0]}
                   </Link>
                   <button
                     onClick={() => signOut({ callbackUrl: "/" })}
@@ -208,9 +210,9 @@ export default function Navbar() {
               <div className="space-y-2">
                 <div className="flex items-center px-3 py-2 text-base font-medium text-gray-700">
                   <User className="h-5 w-5 mr-2 text-uvon-purple" />
-                  Ingelogd als: <span className="font-semibold ml-1 text-uvon-purple">{(session?.user as any)?.name}</span>
+                  Ingelogd als: <span className="font-semibold ml-1 text-uvon-purple">{session?.user?.name}</span>
                 </div>
-                {((session?.user as any)?.role === "ADMIN") && (
+                {(session?.user?.role === "ADMIN") && (
                   <Link
                     href="/admin"
                     className="flex items-center px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-uvon-purple hover:bg-uvon-light transition-colors"

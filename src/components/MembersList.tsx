@@ -4,7 +4,7 @@ import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import { Search, Globe, Linkedin, Users, Filter } from "lucide-react";
 
-interface Member {
+export interface Member {
   id: string;
   name: string;
   email: string;

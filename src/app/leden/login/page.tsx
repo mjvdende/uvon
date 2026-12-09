@@ -13,7 +13,13 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  // Initialise from NextAuth's default error query param (derived once instead of set in an effect)
+  const [error, setError] = useState(() => {
+    const errorParam = searchParams.get("error");
+    if (errorParam === "CredentialsSignin") return "Ongeldig e-mailadres of wachtwoord.";
+    if (errorParam) return "Er is een fout opgetreden bij het inloggen. Probeer het opnieuw.";
+    return "";
+  });
   const [loading, setLoading] = useState(false);
 
   // If already logged in, redirect to profile page
@@ -22,16 +28,6 @@ function LoginForm() {
       router.push("/leden/profiel");
     }
   }, [status, router]);
-
-  // Check for NextAuth default errors in URL query params
-  useEffect(() => {
-    const errorParam = searchParams.get("error");
-    if (errorParam === "CredentialsSignin") {
-      setError("Ongeldig e-mailadres of wachtwoord.");
-    } else if (errorParam) {
-      setError("Er is een fout opgetreden bij het inloggen. Probeer het opnieuw.");
-    }
-  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

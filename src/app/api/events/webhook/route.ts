@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
@@ -23,7 +22,8 @@ export async function POST(request: Request) {
     const payment = await mollieClient.payments.get(paymentId);
 
     // Extract registrationId from payment metadata
-    const registrationId = (payment.metadata as any)?.registrationId;
+    const metadata = payment.metadata as { registrationId?: unknown } | null;
+    const registrationId = typeof metadata?.registrationId === "string" ? metadata.registrationId : undefined;
 
     if (!registrationId) {
       console.error("Mollie payment metadata is missing registrationId.");
@@ -90,9 +90,9 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         secure: Number(SMTP_PORT) === 465,
         auth: {
           user: SMTP_USER,
-          password: SMTP_PASSWORD,
+          pass: SMTP_PASSWORD,
         },
-      } as any);
+      });
 
       const formattedDate = date.toLocaleDateString("nl-NL", {
         weekday: "long",
