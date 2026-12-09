@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { escapeHtml } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
@@ -29,19 +30,19 @@ export async function POST(request: Request) {
       });
 
       const mailOptions = {
-        from: `"${name} via UVON Website" <${SMTP_USER}>`,
+        from: { name: `${String(name).replace(/[\r\n"<>]/g, "")} via UVON Website`, address: SMTP_USER },
         replyTo: email,
         to: CONTACT_EMAIL_TO || "info@uvonnoordbrabant.nl",
         subject: `Contactformulier: ${subject}`,
         text: `Naam: ${name}\nE-mailadres: ${email}\nOnderwerp: ${subject}\n\nBericht:\n${message}`,
         html: `
           <h3>Nieuw bericht via het contactformulier</h3>
-          <p><strong>Naam:</strong> ${name}</p>
-          <p><strong>E-mailadres:</strong> ${email}</p>
-          <p><strong>Onderwerp:</strong> ${subject}</p>
+          <p><strong>Naam:</strong> ${escapeHtml(name)}</p>
+          <p><strong>E-mailadres:</strong> ${escapeHtml(email)}</p>
+          <p><strong>Onderwerp:</strong> ${escapeHtml(subject)}</p>
           <br/>
           <p><strong>Bericht:</strong></p>
-          <p style="white-space: pre-line;">${message}</p>
+          <p style="white-space: pre-line;">${escapeHtml(message)}</p>
         `,
       };
 

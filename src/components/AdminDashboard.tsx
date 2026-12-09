@@ -10,7 +10,8 @@ export interface User {
   companyName: string | null;
   businessSector: string | null;
   role: string;
-  passwordHash: string;
+  /** True while a membership application awaits board approval. */
+  isPending: boolean;
 }
 
 export interface Event {
@@ -443,7 +444,7 @@ export default function AdminDashboard({
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {users.map((user) => {
-                        const isPending = user.passwordHash === "DEACTIVATED_PENDING_APPROVAL";
+                        const isPending = user.isPending;
                         return (
                           <tr key={user.id} className="hover:bg-gray-50/50 transition-colors">
                             <td className="px-6 py-4 font-semibold text-gray-800">{user.name}</td>

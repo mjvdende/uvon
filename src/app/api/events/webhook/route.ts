@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
+import { escapeHtml } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
@@ -108,13 +109,13 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
         text: `Beste ${name},\n\nJe bent succesvol aangemeld voor de bijeenkomst "${eventTitle}".\n\nDetails:\nDatum: ${formattedDate}\nLocatie: ${location}\n\nWe kijken uit naar je komst!\n\nMet vriendelijke groet,\nBestuur UVON Noord-Brabant`,
         html: `
           <h3>Aanmeldingsbevestiging bijeenkomst</h3>
-          <p>Beste <strong>${name}</strong>,</p>
+          <p>Beste <strong>${escapeHtml(name)}</strong>,</p>
           <p>Je bent succesvol aangemeld voor de bijeenkomst:</p>
           <blockquote style="font-size: 16px; font-weight: bold; color: #270d36; padding: 10px; border-left: 4px solid #ead5ff; background: #f9f6fc; margin: 15px 0;">
-            ${eventTitle}
+            ${escapeHtml(eventTitle)}
           </blockquote>
-          <p><strong>Datum:</strong> ${formattedDate}</p>
-          <p><strong>Locatie:</strong> ${location}</p>
+          <p><strong>Datum:</strong> ${escapeHtml(formattedDate)}</p>
+          <p><strong>Locatie:</strong> ${escapeHtml(location)}</p>
           <br/>
           <p>We kijken uit naar je komst!</p>
           <br/>

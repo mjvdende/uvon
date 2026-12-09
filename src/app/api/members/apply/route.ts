@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import nodemailer from "nodemailer";
+import { escapeHtml, safeHttpUrl } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
   try {
@@ -68,16 +69,16 @@ export async function POST(request: Request) {
           <h3>Nieuwe lidmaatschapsaanvraag via de website</h3>
           <p>Er is een nieuwe aanmelding binnengekomen die goedkeuring vereist in het admin dashboard.</p>
           <hr/>
-          <p><strong>Naam:</strong> ${name}</p>
-          <p><strong>E-mailadres:</strong> ${email}</p>
-          <p><strong>Telefoonnummer:</strong> ${phone}</p>
-          <p><strong>Bedrijf:</strong> ${companyName}</p>
-          <p><strong>Sector:</strong> ${businessSector}</p>
-          <p><strong>Website:</strong> <a href="${website}">${website}</a></p>
-          <p><strong>LinkedIn:</strong> <a href="${linkedin}">${linkedin}</a></p>
+          <p><strong>Naam:</strong> ${escapeHtml(name)}</p>
+          <p><strong>E-mailadres:</strong> ${escapeHtml(email)}</p>
+          <p><strong>Telefoonnummer:</strong> ${escapeHtml(phone)}</p>
+          <p><strong>Bedrijf:</strong> ${escapeHtml(companyName)}</p>
+          <p><strong>Sector:</strong> ${escapeHtml(businessSector)}</p>
+          <p><strong>Website:</strong> <a href="${escapeHtml(safeHttpUrl(website))}">${escapeHtml(website)}</a></p>
+          <p><strong>LinkedIn:</strong> <a href="${escapeHtml(safeHttpUrl(linkedin))}">${escapeHtml(linkedin)}</a></p>
           <br/>
           <p><strong>Bedrijfsomschrijving / Motivatie:</strong></p>
-          <p style="white-space: pre-line;">${description}</p>
+          <p style="white-space: pre-line;">${escapeHtml(description)}</p>
         `,
       };
 

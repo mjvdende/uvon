@@ -10,6 +10,25 @@ if (!connectionString) {
   throw new Error("No database connection string defined (POSTGRES_PRISMA_URL or DATABASE_URL).");
 }
 
+// Safety guard: this script deletes ALL users, events, registrations and documents.
+// Refuse to run against anything other than a local database unless explicitly allowed.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "postgres", "uvon-postgres"]);
+const dbHost = (() => {
+  try {
+    return new URL(connectionString).hostname;
+  } catch {
+    return "";
+  }
+})();
+const isLocalDb = LOCAL_HOSTS.has(dbHost);
+if ((process.env.NODE_ENV === "production" || !isLocalDb) && process.env.ALLOW_SEED !== "true") {
+  console.error(
+    `Seeding refused: database host "${dbHost}" is not local (or NODE_ENV=production). ` +
+      "The seed wipes all data. Set ALLOW_SEED=true only if you are sure."
+  );
+  process.exit(1);
+}
+
 const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
@@ -24,7 +43,8 @@ async function main() {
   await prisma.document.deleteMany();
 
   // Hash passwords
-  const passwordHash = await bcrypt.hash("wachtwoord123", 10);
+  // Seed accounts (including the ADMIN account) use SEED_PASSWORD; the default is for local development only.
+  const passwordHash = await bcrypt.hash(process.env.SEED_PASSWORD || "wachtwoord123", 10);
 
   // 1. Create Users
   const admin = await prisma.user.create({
