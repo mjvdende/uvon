@@ -142,7 +142,7 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
 
 5. **`RateLimit`**:
    - `key`: String (Primary Key, `"{action}:{identifier}"`).
-   - `count`: Int, `windowStart`: DateTime. Fixed-window counters used by `src/lib/rate-limit.ts` for login, contact, applications and event registration (FEATURES.md rule 4.1.6).
+   - `count`: Int, `windowStart`: DateTime. Fixed-window counters used by `src/lib/rate-limit.ts` for login, contact, applications and event registration (FEATURES.md rule 4.1.8).
 
 ### Special Account Conventions
 

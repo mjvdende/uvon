@@ -9,7 +9,7 @@ export interface RateLimitRule {
   windowSeconds: number;
 }
 
-/** Limits per action (FEATURES.md rule 4.1.6). */
+/** Limits per action (FEATURES.md rule 4.1.8). */
 export const RATE_LIMITS = {
   loginIp: { name: "login-ip", limit: 20, windowSeconds: 15 * 60 },
   loginEmail: { name: "login-email", limit: 5, windowSeconds: 15 * 60 },
