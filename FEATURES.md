@@ -118,7 +118,7 @@ Represents monthly networking meetings, summer outings, speaker sessions, and an
 - `endTime` (String): e.g., `"21:30"`.
 - `location` (String): Venue name and city.
 - `price` (Float, Default: `0.0`): Ticket price in EUR. `0.0` indicates free admission.
-- `maxParticipants` (Integer, Optional): Attendance capacity limit (null = unlimited).
+- `maxParticipants` (Integer, Optional): Attendance capacity limit (null or 0 = unlimited). Enforced on registration, see rule 4.2.6.
 - `imageUrl` (String, Optional): Media image URL.
 - `published` (Boolean, Default: `false`): Visibility toggle. Drafts are only visible to admins.
 - `createdAt` / `updatedAt` (DateTime).
@@ -179,10 +179,13 @@ sequenceDiagram
     API->>DB: Check existing registration [userId, eventId]
     alt Existing registration is PAID
         API-->>User: 400 Already registered and paid
-    else Existing registration is PENDING or FAILED
-        API->>DB: Delete old pending/failed record
     end
 
+    Note over API,DB: Transaction, Event row locked (SELECT ... FOR UPDATE)
+    alt maxParticipants set and occupied seats (excluding this user) >= maxParticipants
+        API-->>User: 409 "Deze bijeenkomst is helaas volgeboekt."
+    end
+    API->>DB: Delete old pending/failed record of this user (if any)
     API->>DB: Create Registration (status: price === 0 ? "PAID" : "PENDING")
 
     alt Event Price === 0 (Free Event)
@@ -307,6 +310,14 @@ All `/admin` pages and `/api/admin/*` endpoints strictly require a session where
 3. **Pending Registration Replacement:** If a user initiates a registration when an existing registration is in `PENDING` or `FAILED` state, the old registration is replaced.
 4. **Free Event Bypass:** Events with `price === 0.0` bypass Mollie completely, mark the registration as `PAID` immediately, and send a confirmation email.
 5. **Mollie Fallback:** When `MOLLIE_API_KEY` is not set or does not start with `"test_"`/`"live_"`, the system falls back to the internal simulated sandbox at `/api/events/register/mock-checkout`.
+6. **Capacity Limit (`maxParticipants`):** When an event has `maxParticipants > 0`, `POST /api/events/register` rejects new registrations, for members and guests alike, once the event is full:
+   - **Occupied seats** = registrations for the event with status `PAID`, plus registrations with status `PENDING` created less than 30 minutes ago (a seat is held while a payment is in progress). `FAILED` registrations and `PENDING` registrations older than 30 minutes do not count.
+   - The registering user's own existing `PENDING`/`FAILED` registration is excluded from the count, because it is replaced (rule 4.2.3).
+   - If occupied seats `>= maxParticipants`, the API responds HTTP 409 with _"Deze bijeenkomst is helaas volgeboekt."_ and creates no registration and no guest account.
+   - The capacity check and the registration insert run in one database transaction that locks the `Event` row, so two simultaneous sign-ups cannot both take the last seat.
+   - A payment that is confirmed (webhook or mock checkout) for an existing `PENDING` registration is always honoured, even if the event has filled up meanwhile.
+   - `null` or `0` means unlimited capacity.
+   - **UI:** `/evenementen/[id]` shows the remaining seats when a limit is set (e.g. _"Nog 5 van 40 plaatsen beschikbaar"_). When the event is full it replaces `EventRegistrationForm` with a _"Volgeboekt"_ notice. The agenda card on `/evenementen` shows a _"Volgeboekt"_ badge for full events.
 
 ### 4.3 Members & Directory
 
