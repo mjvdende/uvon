@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
 import EventRegistrationForm from "@/components/EventRegistrationForm";
 import { countOccupiedSeats, remainingSeats } from "@/lib/capacity";
 import { Calendar, Clock, MapPin, ArrowLeft, Users, CreditCard } from "lucide-react";
@@ -28,7 +29,8 @@ export default async function EventDetail({ params, searchParams }: PageProps) {
     console.error("Failed to fetch event details:", error);
   }
 
-  if (!event) {
+  // Unpublished (draft) events are only visible to board members (issue #22)
+  if (!event || (!event.published && !(await requireAdmin()))) {
     notFound();
   }
 
