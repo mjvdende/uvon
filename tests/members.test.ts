@@ -93,3 +93,18 @@ describe("Password links (rule 4.3.5)", () => {
     assert.equal(sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
+
+describe("Mail sender (rule 4.4.1)", () => {
+  test("uses SMTP_FROM when set, otherwise SMTP_USER", async () => {
+    const { mailFromAddress } = await import("../src/lib/mail");
+    const old = { from: process.env.SMTP_FROM, user: process.env.SMTP_USER };
+    process.env.SMTP_USER = "resend";
+    process.env.SMTP_FROM = "noreply@send.uvonnoordbrabant.nl";
+    assert.equal(mailFromAddress(), "noreply@send.uvonnoordbrabant.nl");
+    delete process.env.SMTP_FROM;
+    process.env.SMTP_USER = "info@uvonnoordbrabant.nl";
+    assert.equal(mailFromAddress(), "info@uvonnoordbrabant.nl");
+    if (old.from === undefined) delete process.env.SMTP_FROM; else process.env.SMTP_FROM = old.from;
+    if (old.user === undefined) delete process.env.SMTP_USER; else process.env.SMTP_USER = old.user;
+  });
+});

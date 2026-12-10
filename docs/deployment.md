@@ -79,8 +79,11 @@ Make sure these variables are configured in Vercel (**Settings** -> **Environmen
 | `SMTP_PORT` | The SMTP server port (usually secure 465) | `465` |
 | `SMTP_USER` | The email address sending the notifications | `info@uvon.nl` |
 | `SMTP_PASSWORD` | The password for the email address | `********` |
+| `SMTP_FROM` | Sender address, if different from `SMTP_USER` (required for Resend) | `noreply@send.uvonnoordbrabant.nl` |
 | `CONTACT_EMAIL_TO` | The address that receives contact form messages | `info@uvon.nl` |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for profile photo uploads. Set automatically when you create a **public** Blob store under **Storage** and connect it to the project | `vercel_blob_rw_...` |
+
+**Resend (recommended, free tier):** verify a subdomain such as `send.uvonnoordbrabant.nl` in Resend and add its DNS records (DKIM, SPF and MX on that subdomain only, so existing mailboxes on the main domain are not affected). Then set `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASSWORD=<Resend API key>`, `SMTP_FROM=noreply@send.uvonnoordbrabant.nl` and redeploy.
 
 If `SMTP_USER`/`SMTP_PASSWORD` are wrong, mijn.host answers `535 Incorrect authentication data` (visible in the Vercel runtime logs). Applications are still saved, but no mails go out: welcome links are then shown in `/admin` to pass on by hand.
 

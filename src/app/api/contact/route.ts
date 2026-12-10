@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { mailFromAddress } from "@/lib/mail";
 import nodemailer from "nodemailer";
 import { checkRateLimit, getClientIp, RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 import { escapeHtml } from "@/lib/escape-html";
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
       });
 
       const mailOptions = {
-        from: { name: `${String(name).replace(/[\r\n"<>]/g, "")} via UVON Website`, address: SMTP_USER },
+        from: { name: `${String(name).replace(/[\r\n"<>]/g, "")} via UVON Website`, address: mailFromAddress() },
         replyTo: email,
         to: CONTACT_EMAIL_TO || "info@uvonnoordbrabant.nl",
         subject: `Contactformulier: ${subject}`,

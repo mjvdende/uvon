@@ -7,6 +7,14 @@ export interface MailMessage {
   html: string;
 }
 
+/**
+ * Sender address for all mails. SMTP_FROM when set (needed for services such as Resend or Brevo,
+ * whose SMTP login is not an e-mail address), otherwise SMTP_USER (FEATURES.md rule 4.4.1).
+ */
+export function mailFromAddress(): string {
+  return process.env.SMTP_FROM || process.env.SMTP_USER || "";
+}
+
 /** True when SMTP is configured, so mails are really sent instead of logged. */
 export function isSmtpConfigured(): boolean {
   const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD } = process.env;
@@ -34,7 +42,7 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
   });
 
   await transporter.sendMail({
-    from: `"UVON Noord-Brabant" <${SMTP_USER}>`,
+    from: `"UVON Noord-Brabant" <${mailFromAddress()}>`,
     to: message.to,
     subject: message.subject,
     text: message.text,

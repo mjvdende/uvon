@@ -310,6 +310,7 @@ npm run test:e2e
 | `SMTP_PORT` | Optional | SMTP port (typically `465` or `587`) |
 | `SMTP_USER` | Optional | SMTP username / email address |
 | `SMTP_PASSWORD` | Optional | SMTP authentication password |
+| `SMTP_FROM` | Optional | Sender address (e.g. `noreply@send.uvonnoordbrabant.nl`). Defaults to `SMTP_USER`; required for Resend/Brevo |
 | `CONTACT_EMAIL_TO` | Optional | Target email for contact submissions (defaults to `info@uvonnoordbrabant.nl`) |
 | `BLOB_READ_WRITE_TOKEN` | Prod (for photo uploads) | Vercel Blob (public store) token for profile photo uploads. Without it uploads return 503 |
 | `ALLOW_SEED` | Optional | Set to `true` to let `prisma/seed.ts` wipe and seed a non-local database |
