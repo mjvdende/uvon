@@ -17,7 +17,9 @@ function LoginForm() {
       ? callbackParam
       : "/leden/profiel";
 
-  const [email, setEmail] = useState("");
+  // Prefilled after setting a password via /leden/wachtwoord-instellen
+  const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
+  const passwordWasSet = searchParams.get("wachtwoord") === "ingesteld";
   const [password, setPassword] = useState("");
   // Initialise from NextAuth's default error query param (derived once instead of set in an effect)
   const [error, setError] = useState(() => {
@@ -114,6 +116,12 @@ function LoginForm() {
           </div>
         </div>
 
+        {passwordWasSet && !error && (
+          <div className="p-4 bg-emerald-50 text-emerald-800 border border-emerald-100 rounded-xl text-sm">
+            Je wachtwoord is ingesteld. Log nu in met je e-mailadres en nieuwe wachtwoord.
+          </div>
+        )}
+
         {/* Error notification */}
         {error && (
           <div className="p-4 bg-red-50 text-red-800 border border-red-100 rounded-xl flex items-start gap-3 text-sm">
@@ -146,11 +154,9 @@ function LoginForm() {
           </Link>
         </p>
         <p>
-          Wachtwoord vergeten? Neem contact op met het{" "}
-          <a href="mailto:info@uvonnoordbrabant.nl" className="font-semibold hover:underline">
-            secretariaat
-          </a>
-          .
+          <Link href="/leden/wachtwoord-vergeten" className="font-semibold text-uvon-purple hover:underline">
+            Wachtwoord vergeten of nog geen wachtwoord?
+          </Link>
         </p>
       </div>
     </div>

@@ -37,10 +37,13 @@ model User {
   photoUrl       String?
   website        String?
   linkedin       String?
+  /// Board or committee function shown in the directory, e.g. "Voorzitter" (FEATURES.md rule 4.3.8).
+  boardFunction  String?
   role           Role           @default(MEMBER)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   registrations  Registration[]
+  passwordTokens PasswordToken[]
 }
 
 model Event {
@@ -87,4 +90,24 @@ model RateLimit {
   key         String   @id
   count       Int      @default(0)
   windowStart DateTime @default(now())
+}
+
+enum PasswordTokenPurpose {
+  WELCOME
+  RESET
+}
+
+/// One-time link to set a password: welcome mail after approval, or "wachtwoord vergeten" (FEATURES.md rule 4.3.5).
+/// Only the SHA-256 hash of the token is stored.
+model PasswordToken {
+  id        String               @id @default(uuid())
+  userId    String
+  tokenHash String               @unique
+  purpose   PasswordTokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime             @default(now())
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

@@ -47,7 +47,7 @@ Since we are using PostgreSQL, we need to create the tables in your new database
    *(Note: This uses the connection URL in your local `.env` if you configure it, or you can temporarily pull down the Vercel connection string to run it locally).*
 2. To run it through Vercel's build command automatically, you can edit your `package.json` build script to run migrations:
    `"build": "prisma generate && prisma db push && next build"`
-3. **After a schema change** (for example the `RateLimit` table added for rate limiting), apply it to the production database once with the same command, `npx prisma db push`, using the production connection string. Adding a table is non-destructive. Until it is applied, rate limiting is skipped (fail-open) and the site keeps working.
+3. **After a schema change** (for example the `RateLimit` table added for rate limiting, or the `PasswordToken` table for welcome/reset links), apply it to the production database once with the same command, `npx prisma db push`, using the production connection string. Adding a table is non-destructive. Until it is applied, rate limiting is skipped (fail-open) and the site keeps working.
 
 ---
 
@@ -81,6 +81,9 @@ Make sure these variables are configured in Vercel (**Settings** -> **Environmen
 | `SMTP_USER` | The email address sending the notifications | `info@uvon.nl` |
 | `SMTP_PASSWORD` | The password for the email address | `********` |
 | `CONTACT_EMAIL_TO` | The address that receives contact form messages | `info@uvon.nl` |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for profile photo uploads. Set automatically when you create a **public** Blob store under **Storage** and connect it to the project | `vercel_blob_rw_...` |
+
+If `SMTP_USER`/`SMTP_PASSWORD` are wrong, mijn.host answers `535 Incorrect authentication data` (visible in the Vercel runtime logs). Applications are still saved, but no mails go out: welcome links are then shown in `/admin` to pass on by hand.
 
 ---
 

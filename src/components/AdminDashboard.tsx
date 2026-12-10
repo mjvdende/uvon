@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Users, Calendar, CreditCard, FileText, Plus, Edit2, Trash2, X, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Users, Calendar, CreditCard, FileText, Plus, Edit2, Trash2, X, AlertCircle, CheckCircle2, Check, Ban, Send } from "lucide-react";
+import { compareAdminUsers, type AccountStatus } from "@/lib/account-status";
 
 export interface User {
   id: string;
@@ -9,10 +10,27 @@ export interface User {
   email: string;
   companyName: string | null;
   businessSector: string | null;
+  boardFunction: string | null;
   role: string;
   /** True while a membership application awaits board approval. */
   isPending: boolean;
+  /** Derived account status (FEATURES.md rule 4.3.4). */
+  status: AccountStatus;
 }
+
+interface MemberNotice {
+  type: "success" | "error";
+  text: string;
+  /** Password link to pass on by hand when the welcome mail could not be sent. */
+  setupUrl?: string;
+}
+
+const STATUS_BADGES: Record<AccountStatus, { label: string; className: string }> = {
+  PENDING: { label: "Wacht op goedkeuring", className: "bg-amber-50 text-amber-700 border border-amber-100" },
+  INVITED: { label: "Uitgenodigd, nog geen wachtwoord", className: "bg-sky-50 text-sky-700 border border-sky-100" },
+  ACTIVE: { label: "Actief Lid", className: "bg-emerald-50 text-emerald-700 border border-emerald-100" },
+  GUEST: { label: "Gast (evenement)", className: "bg-gray-50 text-gray-600 border border-gray-200" },
+};
 
 export interface Event {
   id: string;
@@ -74,6 +92,8 @@ export default function AdminDashboard({
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [memberNotice, setMemberNotice] = useState<MemberNotice | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   // Modal / Form States
   const [showMemberModal, setShowMemberModal] = useState(false);
@@ -84,6 +104,7 @@ export default function AdminDashboard({
     password: "",
     companyName: "",
     businessSector: "",
+    boardFunction: "",
     role: "MEMBER",
   });
 
@@ -112,6 +133,8 @@ export default function AdminDashboard({
   // Selected event for registrations view
   const [selectedRegEventId, setSelectedRegEventId] = useState(initialEvents[0]?.id || "");
 
+  const pendingCount = users.filter((u) => u.status === "PENDING").length;
+
   // Clear notices
   const clearAlerts = () => {
     setFormError("");
@@ -127,6 +150,7 @@ export default function AdminDashboard({
       password: "",
       companyName: "",
       businessSector: "",
+      boardFunction: "",
       role: "MEMBER",
     });
     clearAlerts();
@@ -141,6 +165,7 @@ export default function AdminDashboard({
       password: "", // do not fill password field for security
       companyName: member.companyName || "",
       businessSector: member.businessSector || "",
+      boardFunction: member.boardFunction || "",
       role: member.role,
     });
     clearAlerts();
@@ -172,9 +197,12 @@ export default function AdminDashboard({
         
         // Refresh local state lists
         if (isEdit) {
-          setUsers(users.map((u) => (u.id === editingMember.id ? data.user : u)));
+          setUsers(users.map((u) => (u.id === editingMember.id ? data.user : u)).sort(compareAdminUsers));
         } else {
-          setUsers([...users, data.user].sort((a, b) => a.name.localeCompare(b.name)));
+          setUsers([...users, data.user].sort(compareAdminUsers));
+          if (data.user.status === "INVITED") {
+            setMemberNotice(welcomeNotice(data.user.name, data.mailSent, data.setupUrl));
+          }
         }
         
         setTimeout(() => setShowMemberModal(false), 800);
@@ -201,6 +229,55 @@ export default function AdminDashboard({
       }
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const welcomeNotice = (name: string, mailSent: boolean, setupUrl?: string): MemberNotice =>
+    mailSent
+      ? { type: "success", text: `${name} heeft een welkomstmail ontvangen met een link om een wachtwoord in te stellen.` }
+      : {
+          type: "error",
+          text: `De welkomstmail aan ${name} kon niet worden verstuurd (e-mail is niet ingesteld of gaf een fout). Stuur deze link zelf door; hij is 7 dagen geldig:`,
+          setupUrl,
+        };
+
+  const handleReviewMember = async (member: User, action: "approve" | "resend" | "reject") => {
+    if (
+      action === "reject" &&
+      !confirm(`Aanvraag van ${member.name} afwijzen? De aanvrager krijgt een mail en de gegevens worden verwijderd.`)
+    ) {
+      return;
+    }
+    setReviewingId(member.id);
+    setMemberNotice(null);
+    try {
+      const res = await fetch("/api/admin/members/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMemberNotice({ type: "error", text: data.error || "Er is iets misgegaan." });
+        return;
+      }
+      if (action === "reject") {
+        setUsers((current) => current.filter((u) => u.id !== member.id));
+        setMemberNotice({
+          type: "success",
+          text: data.mailSent
+            ? `Aanvraag van ${member.name} is afgewezen en de aanvrager is per mail geïnformeerd.`
+            : `Aanvraag van ${member.name} is afgewezen. Let op: er is geen mail verstuurd (e-mail is niet ingesteld).`,
+        });
+      } else {
+        setUsers((current) => current.map((u) => (u.id === member.id ? data.user : u)).sort(compareAdminUsers));
+        setMemberNotice(welcomeNotice(member.name, data.mailSent, data.setupUrl));
+      }
+    } catch (err) {
+      console.error(err);
+      setMemberNotice({ type: "error", text: "Verbinding verbroken." });
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -419,7 +496,14 @@ export default function AdminDashboard({
                 <div className="flex justify-between items-center pb-4 border-b border-gray-100">
                   <div>
                     <h3 className="font-display text-xl font-bold text-uvon-purple">Leden & Gebruikers</h3>
-                    <p className="text-xs text-gray-500 mt-1">Ledenadministratie, goedkeuringen en roltoewijzingen.</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Ledenadministratie, goedkeuringen en roltoewijzingen.
+                      {pendingCount > 0 && (
+                        <span className="ml-1 font-semibold text-amber-700">
+                          {pendingCount} {pendingCount === 1 ? "aanvraag wacht" : "aanvragen wachten"} op goedkeuring.
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <button
                     onClick={handleOpenAddMember}
@@ -429,6 +513,36 @@ export default function AdminDashboard({
                     Lid Toevoegen
                   </button>
                 </div>
+
+                {memberNotice && (
+                  <div
+                    className={`p-4 rounded-xl border text-sm flex items-start gap-3 ${
+                      memberNotice.type === "success"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-100"
+                        : "bg-amber-50 text-amber-800 border-amber-100"
+                    }`}
+                  >
+                    {memberNotice.type === "success" ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0 flex-grow">
+                      <p>{memberNotice.text}</p>
+                      {memberNotice.setupUrl && (
+                        <input
+                          readOnly
+                          value={memberNotice.setupUrl}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="mt-2 w-full px-3 py-2 bg-white border border-amber-200 rounded-lg text-xs font-mono"
+                        />
+                      )}
+                    </div>
+                    <button onClick={() => setMemberNotice(null)} className="shrink-0" title="Sluiten">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm text-gray-600">
@@ -444,31 +558,66 @@ export default function AdminDashboard({
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {users.map((user) => {
-                        const isPending = user.isPending;
+                        const isPending = user.status === "PENDING";
+                        const badge =
+                          user.status === "ACTIVE" && user.role === "ADMIN"
+                            ? { label: "Bestuur / Admin", className: "bg-purple-50 text-purple-700 border border-purple-100" }
+                            : STATUS_BADGES[user.status];
+                        const busy = reviewingId === user.id;
                         return (
                           <tr key={user.id} className="hover:bg-gray-50/50 transition-colors">
-                            <td className="px-6 py-4 font-semibold text-gray-800">{user.name}</td>
+                            <td className="px-6 py-4 font-semibold text-gray-800">
+                              {user.name}
+                              {user.boardFunction && (
+                                <span className="block text-xs font-medium text-uvon-accent">{user.boardFunction}</span>
+                              )}
+                            </td>
                             <td className="px-6 py-4">{user.email}</td>
                             <td className="px-6 py-4">{user.companyName || "-"}</td>
                             <td className="px-6 py-4">{user.businessSector || "-"}</td>
                             <td className="px-6 py-4">
-                              <span
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                                  isPending
-                                    ? "bg-amber-50 text-amber-700 border border-amber-100"
-                                    : user.role === "ADMIN"
-                                    ? "bg-purple-50 text-purple-700 border border-purple-100"
-                                    : "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                                }`}
-                              >
-                                {isPending ? "Wacht op goedkeuring" : user.role === "ADMIN" ? "Bestuur / Admin" : "Actief Lid"}
+                              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${badge.className}`}>
+                                {badge.label}
                               </span>
                             </td>
                             <td className="px-6 py-4 text-right space-x-1 whitespace-nowrap">
+                              {isPending && (
+                                <>
+                                  <button
+                                    onClick={() => handleReviewMember(user, "approve")}
+                                    disabled={busy}
+                                    className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors disabled:opacity-50"
+                                    title="Aanvraag goedkeuren en welkomstmail sturen"
+                                  >
+                                    <Check className="h-3.5 w-3.5 mr-1" />
+                                    Goedkeuren
+                                  </button>
+                                  <button
+                                    onClick={() => handleReviewMember(user, "reject")}
+                                    disabled={busy}
+                                    className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
+                                    title="Aanvraag afwijzen"
+                                  >
+                                    <Ban className="h-3.5 w-3.5 mr-1" />
+                                    Afwijzen
+                                  </button>
+                                </>
+                              )}
+                              {user.status === "INVITED" && (
+                                <button
+                                  onClick={() => handleReviewMember(user, "resend")}
+                                  disabled={busy}
+                                  className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors disabled:opacity-50"
+                                  title="Welkomstmail opnieuw versturen"
+                                >
+                                  <Send className="h-3.5 w-3.5 mr-1" />
+                                  Mail opnieuw
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleOpenEditMember(user)}
                                 className="p-2 text-gray-400 hover:text-uvon-purple hover:bg-uvon-light rounded-lg transition-colors inline-block"
-                                title={isPending ? "Goedkeuren / Activeren" : "Profiel bewerken"}
+                                title="Profiel bewerken"
                               >
                                 <Edit2 className="h-4 w-4" />
                               </button>
@@ -769,13 +918,12 @@ export default function AdminDashboard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    {editingMember ? "Nieuw Wachtwoord (optioneel)" : "Wachtwoord *"}
+                    {editingMember ? "Nieuw Wachtwoord (optioneel)" : "Wachtwoord (optioneel)"}
                   </label>
                   <input
                     type="password"
-                    required={!editingMember}
                     minLength={12}
-                    placeholder="Minimaal 12 tekens"
+                    placeholder={editingMember ? "Minimaal 12 tekens" : "Leeg = lid krijgt welkomstmail"}
                     value={memberForm.password}
                     onChange={(e) => setMemberForm({ ...memberForm, password: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-uvon-purple/20 text-sm"
@@ -813,6 +961,21 @@ export default function AdminDashboard({
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-uvon-purple/20 text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  Bestuurs- of commissiefunctie (optioneel)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  placeholder="Bijv. Voorzitter, Penningmeester, Programmacommissie"
+                  value={memberForm.boardFunction}
+                  onChange={(e) => setMemberForm({ ...memberForm, boardFunction: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-uvon-purple/20 text-sm"
+                />
+                <p className="text-[11px] text-gray-400 mt-1">Wordt als label getoond in het ledenoverzicht. Los van de rol (beheerrechten).</p>
               </div>
 
               {formError && (

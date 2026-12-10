@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import ProfilePhotoUpload from "@/components/ProfilePhotoUpload";
 import { User, Building2, Globe, Linkedin, FileText, Key, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface UserData {
@@ -194,20 +195,11 @@ export default function ProfileEditForm({ user }: ProfileEditFormProps) {
           </div>
         </div>
 
-        <div>
-          <label htmlFor="photoUrl" className="block text-sm font-medium text-gray-700 mb-1.5">
-            Profielfoto URL <span className="text-xs text-gray-400">(link naar een online afbeelding)</span>
-          </label>
-          <input
-            type="url"
-            id="photoUrl"
-            name="photoUrl"
-            value={formData.photoUrl}
-            onChange={handleChange}
-            placeholder="https://images.unsplash.com/... of een andere link"
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-uvon-purple/20 focus:border-uvon-purple transition-all text-sm"
-          />
-        </div>
+        <ProfilePhotoUpload
+          name={formData.name || user.name}
+          photoUrl={formData.photoUrl}
+          onChange={(photoUrl) => setFormData((prev) => ({ ...prev, photoUrl }))}
+        />
 
         <div>
           <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1.5">

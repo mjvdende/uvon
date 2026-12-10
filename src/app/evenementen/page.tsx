@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import DbImage from "@/components/DbImage";
+import { safeImageSrc } from "@/lib/images";
 import prisma from "@/lib/db";
 import { hasCapacityLimit, occupiedSeatsFilter } from "@/lib/capacity";
 import type { Event } from "@prisma/client";
@@ -105,9 +106,9 @@ export default async function Agenda() {
               >
                 {/* Image side */}
                 <div className="relative h-64 lg:h-auto lg:w-80 bg-uvon-purple/5 shrink-0">
-                  {event.imageUrl ? (
-                    <Image
-                      src={event.imageUrl}
+                  {safeImageSrc(event.imageUrl) ? (
+                    <DbImage
+                      src={safeImageSrc(event.imageUrl)!}
                       alt={event.title}
                       fill
                       className="object-cover"

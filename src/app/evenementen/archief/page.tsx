@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import DbImage from "@/components/DbImage";
+import { safeImageSrc } from "@/lib/images";
 import prisma from "@/lib/db";
 import type { Event } from "@prisma/client";
 import { Calendar, MapPin, Clock, ArrowLeft, Archive } from "lucide-react";
@@ -77,9 +78,9 @@ export default async function Archief() {
               >
                 {/* Image container */}
                 <div className="relative h-48 bg-uvon-purple/5 overflow-hidden filter grayscale opacity-90">
-                  {event.imageUrl ? (
-                    <Image
-                      src={event.imageUrl}
+                  {safeImageSrc(event.imageUrl) ? (
+                    <DbImage
+                      src={safeImageSrc(event.imageUrl)!}
                       alt={event.title}
                       fill
                       className="object-cover"

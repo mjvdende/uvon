@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import DbImage from "@/components/DbImage";
+import { safeImageSrc } from "@/lib/images";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -103,8 +104,8 @@ export default async function EventDetail({ params, searchParams }: PageProps) {
             <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
               {/* Event Image */}
               <div className="relative h-64 sm:h-96 bg-uvon-purple/5">
-                {event.imageUrl ? (
-                  <Image src={event.imageUrl} alt={event.title} fill className="object-cover" />
+                {safeImageSrc(event.imageUrl) ? (
+                  <DbImage src={safeImageSrc(event.imageUrl)!} alt={event.title} fill className="object-cover" />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-uvon-purple/10 to-uvon-accent/10">
                     <Calendar className="h-20 w-20 text-uvon-purple/20" />

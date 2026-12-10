@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { PENDING_APPROVAL_HASH } from "@/lib/account-status";
 import { checkRateLimit, getClientIp, RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
-import nodemailer from "nodemailer";
+import { appBaseUrl, sendMail } from "@/lib/mail";
 import { escapeHtml, safeHttpUrl } from "@/lib/escape-html";
 
 export async function POST(request: Request) {
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
     const newUser = await prisma.user.create({
       data: {
         email,
-        passwordHash: "DEACTIVATED_PENDING_APPROVAL",
+        passwordHash: PENDING_APPROVAL_HASH,
         name,
         companyName,
         businessSector,
@@ -50,30 +51,17 @@ export async function POST(request: Request) {
 
     console.log(`[New Membership Application] User: ${name} (${email}) for company: ${companyName}`);
 
-    // Send admin notification email
-    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, CONTACT_EMAIL_TO } = process.env;
-
-    if (SMTP_HOST && SMTP_USER && SMTP_PASSWORD) {
-      const transporter = nodemailer.createTransport({
-        host: SMTP_HOST,
-        port: Number(SMTP_PORT) || 587,
-        secure: Number(SMTP_PORT) === 465,
-        auth: {
-          user: SMTP_USER,
-          pass: SMTP_PASSWORD,
-        },
-      });
-
-      const adminEmail = CONTACT_EMAIL_TO || "info@uvonnoordbrabant.nl";
-
-      const mailOptions = {
-        from: `"UVON Website" <${SMTP_USER}>`,
+    // Send admin notification email. The application is already saved, so a mail failure
+    // (e.g. wrong SMTP credentials) must not turn into an error for the applicant (FEATURES.md rule 4.4.3).
+    const adminEmail = process.env.CONTACT_EMAIL_TO || "info@uvonnoordbrabant.nl";
+    try {
+      await sendMail({
         to: adminEmail,
         subject: `Nieuwe lidmaatschapsaanvraag: ${name}`,
-        text: `Nieuwe aanmelding ontvangen!\n\nNaam: ${name}\nE-mailadres: ${email}\nTelefoonnummer: ${phone}\nBedrijfsnaam: ${companyName}\nSector: ${businessSector}\nWebsite: ${website}\nLinkedIn: ${linkedin}\n\nOmschrijving:\n${description}`,
+        text: `Nieuwe aanmelding ontvangen!\n\nNaam: ${name}\nE-mailadres: ${email}\nTelefoonnummer: ${phone}\nBedrijfsnaam: ${companyName}\nSector: ${businessSector}\nWebsite: ${website}\nLinkedIn: ${linkedin}\n\nOmschrijving:\n${description}\n\nKeur de aanvraag goed of af in ${appBaseUrl()}/admin`,
         html: `
           <h3>Nieuwe lidmaatschapsaanvraag via de website</h3>
-          <p>Er is een nieuwe aanmelding binnengekomen die goedkeuring vereist in het admin dashboard.</p>
+          <p>Er is een nieuwe aanmelding binnengekomen die goedkeuring vereist in het <a href="${escapeHtml(`${appBaseUrl()}/admin`)}">admin dashboard</a>.</p>
           <hr/>
           <p><strong>Naam:</strong> ${escapeHtml(name)}</p>
           <p><strong>E-mailadres:</strong> ${escapeHtml(email)}</p>
@@ -86,9 +74,9 @@ export async function POST(request: Request) {
           <p><strong>Bedrijfsomschrijving / Motivatie:</strong></p>
           <p style="white-space: pre-line;">${escapeHtml(description)}</p>
         `,
-      };
-
-      await transporter.sendMail(mailOptions);
+      });
+    } catch (mailError) {
+      console.error("Membership application saved, but the admin notification mail failed:", mailError);
     }
 
     return NextResponse.json({

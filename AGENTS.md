@@ -79,11 +79,16 @@ uvon/
 │   │   ├── ProfileEditForm.tsx# Self-service profile editor
 │   │   └── SessionProvider.tsx# Client-side NextAuth SessionProvider wrapper
 │   ├── lib/
-│   │   ├── account-status.ts  # Sentinel hashes (PENDING_APPROVAL_HASH, GUEST_HASH)
+│   │   ├── account-status.ts  # Sentinel hashes (PENDING_APPROVAL_HASH, GUEST_HASH, AWAITING_PASSWORD_HASH), accountStatus()
 │   │   ├── admin-auth.ts      # requireAdmin() (session + DB role check), admin user select without hashes
 │   │   ├── capacity.ts        # maxParticipants seat counting (FEATURES §4.2.8)
 │   │   ├── db.ts              # Singleton PrismaClient initialization with PrismaPg adapter
 │   │   ├── escape-html.ts     # escapeHtml() / safeHttpUrl() for HTML e-mails
+│   │   ├── images.ts          # safeImageSrc() / isOptimizableImage() for DB image URLs
+│   │   ├── mail.ts            # sendMail() with mock fallback, appBaseUrl()
+│   │   ├── member-mails.ts    # Welcome, password-reset and rejection mails
+│   │   ├── password-tokens.ts # One-time password links (hashed tokens)
+│   │   ├── photo-upload.ts    # Photo upload limits and file-type sniffing
 │   │   └── payments.ts        # Mollie key check, mock-allowed-only-outside-production
 │   └── types/
 │       └── next-auth.d.ts     # Session/JWT typing for id and role
@@ -133,14 +138,16 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
    - `status`: Enum `RegistrationStatus` (`PENDING`, `PAID`, `FAILED`).
    - `molliePaymentId`: String? (Unique Mollie payment ID or simulated `mock_tr_*`).
 
-4. **`Document`**:
+4. **`PasswordToken`**: one-time welcome/reset link (`tokenHash` = SHA-256, `purpose` `WELCOME`/`RESET`, `expiresAt`, `usedAt`). See `src/lib/password-tokens.ts`.
+
+5. **`Document`**:
    - `id`: UUID (Primary Key).
    - `title`: String.
    - `fileUrl`: String.
    - `category`: Enum `DocumentCategory` (`MINUTES`, `FINANCIAL`, `OTHER`).
    - `uploadedAt`: DateTime.
 
-5. **`RateLimit`**:
+6. **`RateLimit`**:
    - `key`: String (Primary Key, `"{action}:{identifier}"`).
    - `count`: Int, `windowStart`: DateTime. Fixed-window counters used by `src/lib/rate-limit.ts` for login, contact, applications and event registration (FEATURES.md rule 4.1.8).
 
@@ -177,7 +184,9 @@ The Prisma schema is defined in [prisma/schema.prisma](file:///c:/Users/maart/pr
 2. Request hits `POST /api/members/apply`.
 3. Account created with `passwordHash = "DEACTIVATED_PENDING_APPROVAL"`.
 4. Admin receives notification email via Nodemailer.
-5. Board logs into `/admin` -> Members tab -> Reviews pending applications -> Sets an initial password via `PUT /api/admin/members` -> Applicant can now log in.
+5. Board logs into `/admin` -> Members tab -> **Goedkeuren** (`POST /api/admin/members/review`). The account becomes `APPROVED_AWAITING_PASSWORD` and the member gets a welcome mail with a one-time link to `/leden/wachtwoord-instellen`. If mail fails, the dashboard shows the link to pass on by hand.
+6. "Wachtwoord vergeten" (`/leden/wachtwoord-vergeten`) uses the same token mechanism.
+7. Images from the database (`photoUrl`, `imageUrl`) render via `DbImage` + `safeImageSrc()` (`src/lib/images.ts`); profile photos are uploaded to Vercel Blob via `POST /api/members/photo`.
 
 ### C. Authentication & Access Control
 - Handled in [src/app/api/auth/[...nextauth]/route.ts](file:///c:/Users/maart/projecten/uvon/src/app/api/auth/[...nextauth]/route.ts).
@@ -301,6 +310,7 @@ npm run test:e2e
 | `SMTP_USER` | Optional | SMTP username / email address |
 | `SMTP_PASSWORD` | Optional | SMTP authentication password |
 | `CONTACT_EMAIL_TO` | Optional | Target email for contact submissions (defaults to `info@uvonnoordbrabant.nl`) |
+| `BLOB_READ_WRITE_TOKEN` | Prod (for photo uploads) | Vercel Blob (public store) token for profile photo uploads. Without it uploads return 503 |
 | `ALLOW_SEED` | Optional | Set to `true` to let `prisma/seed.ts` wipe and seed a non-local database |
 | `SEED_PASSWORD` | Optional | Password for seed accounts (local default is for development only) |
 

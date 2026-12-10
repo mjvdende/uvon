@@ -31,6 +31,7 @@ export default async function LedenOverzicht() {
         photoUrl: true,
         website: true,
         linkedin: true,
+        boardFunction: true,
       },
       orderBy: {
         name: "asc",

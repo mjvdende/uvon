@@ -1,5 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
+import DbImage from "@/components/DbImage";
+import { safeImageSrc } from "@/lib/images";
 import prisma from "@/lib/db";
 import HeroSlider from "@/components/HeroSlider";
 import { sliderImages } from "@/content/slider";
@@ -159,9 +160,9 @@ export default async function Home() {
                 >
                   {/* Image container */}
                   <div className="relative h-48 bg-uvon-purple/5 overflow-hidden">
-                    {event.imageUrl ? (
-                      <Image
-                        src={event.imageUrl}
+                    {safeImageSrc(event.imageUrl) ? (
+                      <DbImage
+                        src={safeImageSrc(event.imageUrl)!}
                         alt={event.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"

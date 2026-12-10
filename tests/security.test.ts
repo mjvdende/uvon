@@ -31,6 +31,7 @@ test("toAdminUser never exposes the password hash", async () => {
     businessSector: null,
     website: null,
     linkedin: null,
+    boardFunction: null,
     role: "MEMBER" as const,
   };
 

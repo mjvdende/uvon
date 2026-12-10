@@ -23,8 +23,21 @@ export default async function ProfielPage() {
   }
 
   // Fetch complete user details
+  // Explicit select: never send passwordHash to the browser (ProfileEditForm is a client component).
   const dbUser = await prisma.user.findUnique({
     where: { email: session.user.email! },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      companyName: true,
+      businessSector: true,
+      description: true,
+      photoUrl: true,
+      website: true,
+      linkedin: true,
+      role: true,
+    },
   });
 
   if (!dbUser) {
