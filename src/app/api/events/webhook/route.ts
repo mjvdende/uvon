@@ -1,4 +1,5 @@
 import prisma from "@/lib/db";
+import { mailFromAddress } from "@/lib/mail";
 import { createMollieClient } from "@mollie/api-client";
 import nodemailer from "nodemailer";
 import { escapeHtml } from "@/lib/escape-html";
@@ -103,7 +104,7 @@ async function sendConfirmationEmail(name: string, email: string, eventTitle: st
       });
 
       await transporter.sendMail({
-        from: `"UVON Noord-Brabant" <${SMTP_USER}>`,
+        from: `"UVON Noord-Brabant" <${mailFromAddress()}>`,
         to: email,
         subject: `Bevestiging aanmelding: ${eventTitle}`,
         text: `Beste ${name},\n\nJe bent succesvol aangemeld voor de bijeenkomst "${eventTitle}".\n\nDetails:\nDatum: ${formattedDate}\nLocatie: ${location}\n\nWe kijken uit naar je komst!\n\nMet vriendelijke groet,\nBestuur UVON Noord-Brabant`,
