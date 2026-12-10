@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import Image from "next/image";
+import DbImage from "@/components/DbImage";
+import { safeImageSrc } from "@/lib/images";
 import { Search, Globe, Linkedin, Users, Filter } from "lucide-react";
 
 export interface Member {
@@ -13,7 +14,12 @@ export interface Member {
   photoUrl: string | null;
   website: string | null;
   linkedin: string | null;
+  /** Board or committee function, e.g. "Voorzitter" (FEATURES.md rule 4.3.8). */
+  boardFunction: string | null;
 }
+
+/** Filter value for "Bestuur & commissies" in the sector dropdown. */
+const BOARD_FILTER = "__bestuur__";
 
 interface MembersListProps {
   initialMembers: Member[];
@@ -37,9 +43,12 @@ export default function MembersList({ initialMembers }: MembersListProps) {
       const matchSearch =
         member.name.toLowerCase().includes(search.toLowerCase()) ||
         (member.companyName && member.companyName.toLowerCase().includes(search.toLowerCase())) ||
-        (member.description && member.description.toLowerCase().includes(search.toLowerCase()));
+        (member.description && member.description.toLowerCase().includes(search.toLowerCase())) ||
+        (member.boardFunction && member.boardFunction.toLowerCase().includes(search.toLowerCase()));
 
-      const matchSector = selectedSector === "" || member.businessSector === selectedSector;
+      const matchSector =
+        selectedSector === "" ||
+        (selectedSector === BOARD_FILTER ? !!member.boardFunction : member.businessSector === selectedSector);
 
       return matchSearch && matchSector;
     });
@@ -74,6 +83,7 @@ export default function MembersList({ initialMembers }: MembersListProps) {
             className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-uvon-purple/20 focus:border-uvon-purple transition-all text-sm bg-gray-50/50 appearance-none cursor-pointer"
           >
             <option value="">Alle Sectoren</option>
+            {initialMembers.some((m) => m.boardFunction) && <option value={BOARD_FILTER}>Bestuur &amp; commissies</option>}
             {sectors.map((sector) => (
               <option key={sector} value={sector}>
                 {sector}
@@ -106,9 +116,9 @@ export default function MembersList({ initialMembers }: MembersListProps) {
                 {/* Profile Photo & Name Header */}
                 <div className="flex items-center gap-4 mb-6">
                   <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-uvon-lavender shrink-0 bg-uvon-purple/5">
-                    {member.photoUrl ? (
-                      <Image
-                        src={member.photoUrl}
+                    {safeImageSrc(member.photoUrl) ? (
+                      <DbImage
+                        src={safeImageSrc(member.photoUrl)!}
                         alt={member.name}
                         fill
                         className="object-cover"
@@ -130,6 +140,13 @@ export default function MembersList({ initialMembers }: MembersListProps) {
                     )}
                   </div>
                 </div>
+
+                {/* Board / committee badge */}
+                {member.boardFunction && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-uvon-purple text-white mb-4 mr-2">
+                    {member.boardFunction}
+                  </span>
+                )}
 
                 {/* Sector Badge */}
                 {member.businessSector && (

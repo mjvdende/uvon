@@ -16,6 +16,7 @@
     "@mollie/api-client": "^4.5.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.8.0",
+    "@vercel/blob": "^2.9.0",
     "bcrypt": "^6.0.0",
     "lucide-react": "^0.577.0",
     "next": "16.5.1",

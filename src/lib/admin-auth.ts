@@ -1,7 +1,7 @@
 import { getServerSession, type Session } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/db";
-import { GUEST_HASH, PENDING_APPROVAL_HASH } from "@/lib/account-status";
+import { accountStatus, type AccountStatus } from "@/lib/account-status";
 
 /**
  * Returns the session when the caller is an admin, otherwise null.
@@ -20,12 +20,7 @@ export async function requireAdmin(): Promise<Session | null> {
     select: { role: true, passwordHash: true },
   });
 
-  if (
-    !dbUser ||
-    dbUser.role !== "ADMIN" ||
-    dbUser.passwordHash === PENDING_APPROVAL_HASH ||
-    dbUser.passwordHash === GUEST_HASH
-  ) {
+  if (!dbUser || dbUser.role !== "ADMIN" || accountStatus(dbUser.passwordHash) !== "ACTIVE") {
     return null;
   }
 
@@ -41,6 +36,7 @@ export const adminUserSelect = {
   businessSector: true,
   website: true,
   linkedin: true,
+  boardFunction: true,
   role: true,
   passwordHash: true,
 } as const;
@@ -53,14 +49,18 @@ type SelectedUser = {
   businessSector: string | null;
   website: string | null;
   linkedin: string | null;
+  boardFunction: string | null;
   role: "MEMBER" | "ADMIN";
   passwordHash: string;
 };
 
-export type AdminUser = Omit<SelectedUser, "passwordHash"> & { isPending: boolean };
+export type AdminUser = Omit<SelectedUser, "passwordHash"> & { isPending: boolean; status: AccountStatus };
 
-/** Strips the password hash and replaces it with the derived pending flag. */
+/** Strips the password hash and replaces it with the derived status (FEATURES.md rule 4.3.4). */
 export function toAdminUser(user: SelectedUser): AdminUser {
   const { passwordHash, ...rest } = user;
-  return { ...rest, isPending: passwordHash === PENDING_APPROVAL_HASH };
+  const status = accountStatus(passwordHash);
+  return { ...rest, isPending: status === "PENDING", status };
 }
+
+export { compareAdminUsers } from "@/lib/account-status";

@@ -16,6 +16,10 @@ export const RATE_LIMITS = {
   contact: { name: "contact", limit: 5, windowSeconds: 60 * 60 },
   apply: { name: "apply", limit: 3, windowSeconds: 60 * 60 },
   register: { name: "register", limit: 10, windowSeconds: 60 * 60 },
+  passwordResetIp: { name: "password-reset-ip", limit: 10, windowSeconds: 60 * 60 },
+  passwordResetEmail: { name: "password-reset-email", limit: 3, windowSeconds: 60 * 60 },
+  passwordSet: { name: "password-set", limit: 10, windowSeconds: 15 * 60 },
+  photoUpload: { name: "photo-upload", limit: 20, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimitRule>;
 
 export const RATE_LIMITED_MESSAGE = "Te veel pogingen. Probeer het later opnieuw.";

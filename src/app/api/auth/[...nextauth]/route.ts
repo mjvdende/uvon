@@ -2,6 +2,13 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/db";
 import bcrypt from "bcrypt";
+import {
+  AWAITING_PASSWORD_HASH,
+  AWAITING_PASSWORD_LOGIN_MESSAGE,
+  GUEST_HASH,
+  PENDING_APPROVAL_HASH,
+  PENDING_LOGIN_MESSAGE,
+} from "@/lib/account-status";
 import { checkRateLimit, getClientIp, LOGIN_RATE_LIMITED_MESSAGE, RATE_LIMITS } from "@/lib/rate-limit";
 
 export const authOptions: NextAuthOptions = {
@@ -34,8 +41,16 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Ongeldig e-mailadres of wachtwoord.");
         }
 
-        if (user.passwordHash === "DEACTIVATED_PENDING_APPROVAL") {
-          throw new Error("Uw lidmaatschapsaccount is nog in afwachting van goedkeuring door het bestuur.");
+        if (user.passwordHash === PENDING_APPROVAL_HASH) {
+          throw new Error(PENDING_LOGIN_MESSAGE);
+        }
+
+        if (user.passwordHash === AWAITING_PASSWORD_HASH) {
+          throw new Error(AWAITING_PASSWORD_LOGIN_MESSAGE);
+        }
+
+        if (user.passwordHash === GUEST_HASH) {
+          throw new Error("Ongeldig e-mailadres of wachtwoord.");
         }
 
         // Verify password

@@ -1,6 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { adminUserSelect, requireAdmin, toAdminUser } from "@/lib/admin-auth";
+import { adminUserSelect, compareAdminUsers, requireAdmin, toAdminUser } from "@/lib/admin-auth";
 import prisma from "@/lib/db";
 import AdminDashboard, { type AdminDashboardProps } from "@/components/AdminDashboard";
 
@@ -30,7 +30,7 @@ export default async function AdminPage() {
       orderBy: { name: "asc" },
     });
     // Never send password hashes to the browser.
-    users = dbUsers.map(toAdminUser);
+    users = dbUsers.map(toAdminUser).sort(compareAdminUsers);
 
     const dbEvents = await prisma.event.findMany({
       orderBy: { date: "desc" },

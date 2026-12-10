@@ -36,6 +36,7 @@ All persistent entities are stored in PostgreSQL and managed through Prisma.
 ```mermaid
 erDiagram
     User ||--o{ Registration : "makes"
+    User ||--o{ PasswordToken : "has"
     Event ||--o{ Registration : "has"
     Document {
         uuid id PK
@@ -94,17 +95,19 @@ Represents members, board administrators, applicants, and guests.
 - `passwordHash` (String): Bcrypt hash of the user's password OR a sentinel status value:
   - `"DEACTIVATED_PENDING_APPROVAL"`: Applicant account waiting for board verification.
   - `"GUEST_USER_NO_PASSWORD"`: Ephemeral account created to satisfy registration relational integrity.
+  - `"APPROVED_AWAITING_PASSWORD"`: Approved member who has not set a password yet (rule 4.3.4). Counts as a member (directory, member registration), but cannot log in.
 - `name` (String): Full name of the member or guest.
 - `companyName` (String, Optional): Business name.
 - `businessSector` (String, Optional): Industry / sector (set to `"Gast"` for guest registrations).
 - `description` (Text, Optional): Biography or company profile.
-- `photoUrl` (String, Optional): Hosted or Unsplash profile portrait URL.
+- `photoUrl` (String, Optional): Profile photo. Normally a Vercel Blob URL from an upload on `/leden/profiel` (rule 4.3.7); older records may hold another `http(s)` URL.
 - `website` (String, Optional): External URL to the member's website.
 - `linkedin` (String, Optional): Profile URL on LinkedIn.
+- `boardFunction` (String, Optional, max. 80): Board or committee function shown in the directory, e.g. `"Voorzitter"` or `"Programmacommissie"` (rule 4.3.8). Independent of `role`.
 - `role` (`Role`, Default: `MEMBER`): Role level (`MEMBER` or `ADMIN`).
 - `createdAt` (DateTime, Default: `now()`): Creation timestamp.
 - `updatedAt` (DateTime, Auto-updated): Last modification timestamp.
-- _Relations:_ `registrations` -> Array of `Registration` records.
+- _Relations:_ `registrations` -> Array of `Registration` records; `passwordTokens` -> Array of `PasswordToken` records.
 
 #### `Event`
 
@@ -143,6 +146,18 @@ Technical table for rate limiting (rule 4.1.8). Not linked to other models.
 - `key` (String, Primary Key): `"{action}:{identifier}"`, e.g. `login-email:naam@voorbeeld.nl` or `contact:203.0.113.5`.
 - `count` (Int): Requests in the current window.
 - `windowStart` (DateTime): Start of the current window.
+
+#### `PasswordToken`
+
+One-time link to set a password (rule 4.3.5): the welcome mail after approval, or "wachtwoord vergeten".
+
+- `id` (UUID, Primary Key).
+- `userId` (UUID, Foreign Key -> `User.id`, Cascade Delete).
+- `tokenHash` (String, Unique): SHA-256 of the random token. The raw token only exists in the e-mailed link.
+- `purpose` (`PasswordTokenPurpose`: `WELCOME` or `RESET`).
+- `expiresAt` (DateTime): `WELCOME` 7 days, `RESET` 1 hour after creation.
+- `usedAt` (DateTime, Optional): Set when the link is used; a used link no longer works.
+- `createdAt` (DateTime).
 
 #### `Document`
 
@@ -251,11 +266,14 @@ sequenceDiagram
 3. User record created in database with:
    - `passwordHash = "DEACTIVATED_PENDING_APPROVAL"`
    - `role = "MEMBER"`
-4. Notification email sent to association admin address (`CONTACT_EMAIL_TO`).
+4. Notification email sent to association admin address (`CONTACT_EMAIL_TO`). If that mail fails, the application is still accepted (rule 4.4.3).
 5. Account remains deactivated. Candidate cannot log in.
-6. Board reviews application in `/admin` (Leden tab).
-7. Board approves candidate by setting their password via `PUT /api/admin/members`.
-8. User is now active and can log in at `/leden/login`.
+6. Board reviews application in `/admin` (Leden tab). Open applications are listed first, with a count in the tab header.
+7. **Approve** (`POST /api/admin/members/review`, `action: "approve"`): `passwordHash` becomes `"APPROVED_AWAITING_PASSWORD"`, a `WELCOME` token is created and the member receives a welcome mail with a link to `/leden/wachtwoord-instellen?token=…` (valid 7 days). If the mail cannot be sent, the dashboard shows the link so the board can pass it on by hand.
+8. Member opens the link, chooses a password (min. 12 characters, entered twice) and is sent to `/leden/login` with the e-mail prefilled.
+9. **Reject** (`action: "reject"`, with confirmation): the applicant receives a polite rejection mail and the account is deleted.
+10. **Resend** (`action: "resend"`): for members still awaiting a password, a new welcome link is sent; older links stop working.
+11. The board can still set a password directly via `PUT /api/admin/members` (e.g. on the phone with the member); open links are then invalidated.
 
 ### 2.5 Contact Form Submission (`POST /api/contact`)
 
@@ -270,11 +288,12 @@ sequenceDiagram
 ### 2.6 Member Profile Management (`POST /api/members/update`)
 
 1. Requires active NextAuth session (`getServerSession(authOptions)`).
-2. Allows updating `name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`.
+2. Allows updating `name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`. `photoUrl` must be an `http(s)` URL or site path (rule 4.3.6).
 3. **Password Change:**
-   - Both `currentPassword` and `newPassword` (>= 6 chars) must be provided.
+   - Both `currentPassword` and `newPassword` (>= 12 chars, rule 4.3.2) must be provided.
    - Verifies `currentPassword` against current `passwordHash` using `bcrypt.compare`.
    - Hashes `newPassword` with salt rounds 10 and stores updated hash.
+4. **Profile photo (`POST`/`DELETE /api/members/photo`):** see rule 4.3.7.
 
 ### 2.7 Board Administration (`/admin` & `/api/admin/*`)
 
@@ -286,10 +305,11 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
   - `PUT`: Updates existing event.
   - `DELETE`: Deletes event by ID (cascades to registrations).
 - **Members CRUD (`/api/admin/members`):**
-  - `GET`: Lists all users ordered alphabetically. The response never contains `passwordHash`; instead each user carries a derived `isPending` flag (`true` when the account awaits approval). The same applies to the user data that `/admin` passes to the browser.
-  - `POST`: Manually creates a member with a password.
+  - `GET`: Lists all users: open applications first, then members awaiting a password, active members and guests, alphabetical within each group. The response never contains `passwordHash`; instead each user carries a derived `status` (`PENDING`, `INVITED`, `ACTIVE`, `GUEST`) and `isPending` flag. The same applies to the user data that `/admin` passes to the browser.
+  - `POST`: Manually creates a member. With a password the account is active at once; without one it gets status `INVITED` and a welcome mail (rule 4.3.4).
   - `PUT`: Updates member details, changes role, or approves pending applications by setting their initial password.
   - `DELETE`: Removes member (cascades registrations).
+- **Application review (`POST /api/admin/members/review`):** `{ id, action }` with `approve`, `reject` or `resend`, see §2.4.
 - **Documents CRUD (`/api/admin/documents`):**
   - `GET`: Lists all association documents.
   - `POST`: Registers a new document title, file URL, and category.
@@ -305,10 +325,12 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
 | `/evenementen`                       | `src/app/evenementen/page.tsx`         | All (Public)      | All upcoming published events                                     | Public agenda showing upcoming dinners, workshops, and gatherings with cards.                                  |
 | `/evenementen/[id]`                  | `src/app/evenementen/[id]/page.tsx`    | All (Public)      | Single `Event` by UUID                                            | Detailed event program, location, time, capacity, and `EventRegistrationForm`.                                 |
 | `/evenementen/archief`               | `src/app/evenementen/archief/page.tsx` | All (Public)      | Past published events (`Event.date < today`)                      | Archive of historical UVON events.                                                                             |
-| `/leden`                             | `src/app/leden/page.tsx`               | All (Public)      | Active members only (no applicants, no guests), without e-mail addresses (rule 4.3.1) | Filterable directory (`MembersList`) searchable by name, company, sector.                                      |
+| `/leden`                             | `src/app/leden/page.tsx`               | All (Public)      | Active members only (no applicants, no guests), without e-mail addresses (rule 4.3.1) | Filterable directory (`MembersList`) searchable by name, company, sector and board function; filter "Bestuur & commissies" (rule 4.3.8).                                      |
 | `/leden/lid-worden`                  | `src/app/leden/lid-worden/page.tsx`    | All (Public)      | None                                                              | Comprehensive application form submitting to `/api/members/apply`.                                             |
 | `/leden/login`                       | `src/app/leden/login/page.tsx`         | All (Public)      | NextAuth `signIn`                                                 | Email/password login form with Dutch error messaging.                                                          |
-| `/leden/profiel`                     | `src/app/leden/profiel/page.tsx`       | `MEMBER`, `ADMIN` | Current `User`, all `Document`s, user's `Registration`s           | Member portal with `ProfileEditForm`, internal document downloads, and registration history.                   |
+| `/leden/wachtwoord-vergeten`         | `.../wachtwoord-vergeten/page.tsx`     | All (Public)      | `POST /api/members/password-reset`                                | Request a link to set a new password (rule 4.3.5).                                                             |
+| `/leden/wachtwoord-instellen`        | `.../wachtwoord-instellen/page.tsx`    | Holder of a valid link | `PasswordToken` (by `?token=`)                               | Set a password from the welcome or reset link; invalid/expired links show a "request new link" button.        |
+| `/leden/profiel`                     | `src/app/leden/profiel/page.tsx`       | `MEMBER`, `ADMIN` | Current `User` (explicit field selection, no `passwordHash`), all `Document`s, user's `Registration`s | Member portal with `ProfileEditForm` (incl. photo upload, rule 4.3.7), internal document downloads, and registration history. |
 | `/admin`                             | `src/app/admin/page.tsx`               | `ADMIN` only      | All `User`s, `Event`s, `Registration`s, `Document`s               | Board management portal (`AdminDashboard`) with tabs for stats, events, registrations, members, and documents. |
 | `/organisatie/bestuur-en-commissies` | `.../bestuur-en-commissies/page.tsx`   | All (Public)      | Static (portraits in `public/images/bestuur`)                     | Real board members (name, role, portrait) and Programma/PR committee members, as on the old site.              |
 | `/organisatie/privacyverklaring`     | `.../privacyverklaring/page.tsx`       | All (Public)      | Static                                                            | AVG / GDPR privacy policy.                                                                                     |
@@ -362,14 +384,20 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
 
 ### 4.3 Members & Directory
 
-1. **Directory Exclusion & Data Minimisation:** The public `/leden` directory excludes applicants (`"DEACTIVATED_PENDING_APPROVAL"`) and guest registrants (`"GUEST_USER_NO_PASSWORD"`). It only selects the fields it shows (`name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`); e-mail addresses are never sent to the page.
+1. **Directory Exclusion & Data Minimisation:** The public `/leden` directory excludes applicants (`"DEACTIVATED_PENDING_APPROVAL"`) and guest registrants (`"GUEST_USER_NO_PASSWORD"`). It only selects the fields it shows (`name`, `companyName`, `businessSector`, `description`, `photoUrl`, `website`, `linkedin`, `boardFunction`); e-mail addresses are never sent to the page.
 2. **Password Length:** Any password set by an admin (create or approve/edit) or changed by a user must be at least 12 characters long (`MIN_PASSWORD_LENGTH`). The API rejects shorter passwords with HTTP 400 _"Het wachtwoord moet minimaal 12 tekens bevatten."_ Existing passwords keep working; the rule applies when a password is set. (Security issue #17.)
 3. **Admin Edit Keeps Member Links:** `PUT /api/admin/members` only changes `website`/`linkedin` when they are present in the request; the dashboard form does not send them, so editing a member no longer clears them.
+4. **Account Status & Approval (issue #31):** The status is derived from `passwordHash`: `PENDING` (`"DEACTIVATED_PENDING_APPROVAL"`), `INVITED` (`"APPROVED_AWAITING_PASSWORD"`), `GUEST` (`"GUEST_USER_NO_PASSWORD"`) or `ACTIVE` (a bcrypt hash). The admin dashboard shows it as a badge and offers **Goedkeuren** / **Afwijzen** for `PENDING` and **Mail opnieuw** for `INVITED`. Login for `INVITED` returns _"Je hebt nog geen wachtwoord ingesteld. Gebruik de link in de welkomstmail, of kies 'Wachtwoord vergeten'."_ `INVITED` members appear in the directory. `requireAdmin()` only accepts `ACTIVE` admins.
+5. **Password Links (issue #31):** Welcome and reset links carry a random 256-bit token; only its SHA-256 hash is stored (`PasswordToken`). A link works once, `WELCOME` for 7 days and `RESET` for 1 hour, and creating a new link invalidates the user's older unused links. `POST /api/members/password-reset` (`{ email }`) always answers with the same message, so it does not reveal whether an address is a member; it sends a reset link to `ACTIVE` users and a fresh welcome link to `INVITED` users, nothing to applicants or guests. Rate limits (rule 4.1.8): reset requests 10/hour per IP and 3/hour per e-mail address, password set 10 per 15 minutes per IP.
+6. **Database Image URLs (issue #32):** Images whose URL comes from the database (`User.photoUrl`, `Event.imageUrl`) are rendered through `DbImage` (`src/components/DbImage.tsx`). Only `http(s)` URLs and site paths are shown (`safeImageSrc()`); hosts listed in `next.config.ts` `remotePatterns` (`images.unsplash.com`, `*.public.blob.vercel-storage.com`) are optimised by Next.js, any other host is shown `unoptimized` instead of throwing. One pasted link can therefore no longer break `/leden`, the homepage or the event pages.
+7. **Profile Photo Upload (issue #33):** On `/leden/profiel` a member uploads a photo ("Foto uploaden"), which is stored at once (no separate save needed). The browser resizes it to max. 800 px (longest side) and converts it to JPEG. `POST /api/members/photo` (multipart field `file`, logged-in member only, 20 uploads/hour) accepts max. 4 MB and checks the file's first bytes for JPEG, PNG or WebP; it stores the file in **Vercel Blob** (public store, env var `BLOB_READ_WRITE_TOKEN`) under `profielfotos/`, sets `photoUrl` and deletes the previous uploaded photo. `DELETE /api/members/photo` removes the photo. Without `BLOB_READ_WRITE_TOKEN` the upload returns HTTP 503 _"Foto-upload is nog niet ingesteld op de server."_ The pasted-URL field is removed from the profile form; existing URLs keep working (rule 4.3.6). Board uploads for other members are not part of this change.
+8. **Board & Committee in the Directory (issue #34):** Board and committee members are regular member accounts (added via "Lid toevoegen" in `/admin`, usually without password so they get a welcome mail). The board sets their function in the member form ("Bestuurs- of commissiefunctie"), stored in `User.boardFunction`. This is separate from `role`: `ADMIN` means management rights, not board membership. `/leden` shows the function as a purple label on the member card, includes it in the search, and offers a filter option **"Bestuur & commissies"** (only when at least one member has a function). The admin member list shows the function under the name. `/organisatie/bestuur-en-commissies` stays static for now; generating it from these accounts is a possible follow-up once all board members have an account and photo.
 
 ### 4.4 Email & Communication
 
 1. **Resilient Mail Delivery:** Nodemailer dispatches via configured SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`). If any configuration key is missing, functions log `[MOCK EMAIL SENT]` without failing the parent request or crashing.
-2. **Escaped Email Content:** User-supplied text (names, messages, event titles, locations) is HTML-escaped with `escapeHtml()` (`src/lib/escape-html.ts`) before it goes into an HTML email. Links from user input (website, LinkedIn) are only rendered when they are `http(s)` URLs (`safeHttpUrl()`). Applies to the contact, membership-application and payment-confirmation emails.
+2. **Escaped Email Content:** User-supplied text (names, messages, event titles, locations) is HTML-escaped with `escapeHtml()` (`src/lib/escape-html.ts`) before it goes into an HTML email. Links from user input (website, LinkedIn) are only rendered when they are `http(s)` URLs (`safeHttpUrl()`). Applies to the contact, membership-application, welcome, password-reset, rejection and payment-confirmation emails.
+3. **Mail Failure Does Not Break Saved Actions:** When an action is already saved, a failing mail (e.g. wrong SMTP credentials, `535 Incorrect authentication data`) is logged and does not turn into an error for the visitor. This applies to the membership application (admin notification), approval/rejection/reset mails and payment confirmations. The contact form is the exception: there the mail *is* the action, so it reports the error.
 
 ### 4.5 Platform Security & Operations
 
