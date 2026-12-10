@@ -281,6 +281,7 @@ npm run typecheck
 npx prisma generate
 
 # Push Prisma schema directly to development PostgreSQL database
+# (production: runs automatically on Vercel production deploys via scripts/vercel-build.mjs)
 npx prisma db push
 
 # Seed the database with initial users, events, and documents

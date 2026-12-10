@@ -404,6 +404,7 @@ All `/admin` pages and `/api/admin/*` endpoints go through `requireAdmin()` (`sr
 1. **Security Headers:** Every response carries `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security` (2 years) and a restrictive `Permissions-Policy`. The `X-Powered-By` header is disabled (`next.config.ts`).
 2. **Seed Safety:** `prisma/seed.ts` wipes all data, so it refuses to run against a non-local database or with `NODE_ENV === "production"` unless `ALLOW_SEED=true` is set. Seed accounts (including the admin) use `SEED_PASSWORD`; the built-in default password is for local development only.
 3. **Continuous Integration:** A GitHub Actions workflow (`.github/workflows/ci.yml`) runs `npm run lint` and `npm run typecheck` on every pull request and on pushes to `main`. Both must pass before merging.
+4. **Schema Sync on Production Deploy:** Vercel runs `npm run vercel-build` (`scripts/vercel-build.mjs`). For production deploys (`VERCEL_ENV=production`) it runs `prisma db push` before `next build`, so a merged schema change is in the database before the new code goes live; if the push fails, the deploy fails and the previous version stays live. Preview deploys skip the push because they share the production database. `db push` never accepts data loss automatically; destructive changes are applied by hand.
 
 ---
 

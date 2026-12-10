@@ -45,9 +45,8 @@ Since we are using PostgreSQL, we need to create the tables in your new database
    npx prisma db push
    ```
    *(Note: This uses the connection URL in your local `.env` if you configure it, or you can temporarily pull down the Vercel connection string to run it locally).*
-2. To run it through Vercel's build command automatically, you can edit your `package.json` build script to run migrations:
-   `"build": "prisma generate && prisma db push && next build"`
-3. **After a schema change** (for example the `RateLimit` table added for rate limiting, or the `PasswordToken` table for welcome/reset links), apply it to the production database once with the same command, `npx prisma db push`, using the production connection string. Adding a table is non-destructive. Until it is applied, rate limiting is skipped (fail-open) and the site keeps working.
+2. **Automatic on production deploys:** Vercel runs the `vercel-build` script (`scripts/vercel-build.mjs`) instead of `build`. On production deploys (`VERCEL_ENV=production`) it runs `npx prisma db push` before `next build`, using `POSTGRES_URL_NON_POOLING` or else `DATABASE_URL` (see `prisma.config.ts`). Preview deploys skip it, because they share the production database. A change that would lose data (dropping a column or table) makes `db push` refuse and the build fail; then apply it by hand with `npx prisma db push --accept-data-loss` after checking it.
+3. Do not set a custom **Build Command** in the Vercel project settings: that would bypass `vercel-build`.
 
 ---
 
